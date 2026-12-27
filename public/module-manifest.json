@@ -1,0 +1,28 @@
+{
+  "manifestVersion": "1.0",
+  "generatedAt": "2026-10-21T08:18:00Z",
+  "coreVersion": "1.0.4",
+  "modules": [
+    {
+      "id": "disk",
+      "executable": "AhBi_Simple_Parttion.exe",
+      "bundlePath": "/modules/AhBi_Simple_Parttion.js",
+      "version": "1.0.4",
+      "name": {
+        "KO": "디스크 & 파티션 마스터",
+        "EN": "Disk & Partition Master"
+      },
+      "description": {
+        "KO": "GPT/MBR 파티션 분할·포맷·크기조정, WIM/VHD/ISO 이미징, SMART 진단 및 BCD 부팅 파티션 복구",
+        "EN": "Partition layout, formatting, WIM/VHD/ISO imaging, SMART diagnostics, and BCD boot partition recovery"
+      },
+      "icon": "HardDrive",
+      "tabId": "disk",
+      "enabled": true,
+      "standalone": true,
+      "requireAdmin": true,
+      "category": "DISK",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

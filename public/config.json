@@ -1,0 +1,39 @@
+{
+  "appName": "AhBi_Simple_Parttion",
+  "version": "1.0.4",
+  "architecture": "partition_standalone",
+  "defaultApp": "disk",
+  "modules": [
+    {
+      "id": "disk",
+      "executable": "AhBi_Simple_Parttion.exe",
+      "bundlePath": "/modules/AhBi_Simple_Parttion.js",
+      "name": {
+        "KO": "디스크 & 파티션 마스터",
+        "EN": "Disk & Partition Master"
+      },
+      "description": {
+        "KO": "GPT/MBR 파티션 생성·크기조정·포맷, WIM/VHD/ISO 이미징, SMART IOCTL, VSS 스냅샷 및 BCD 부팅 파티션 복구 전용 도구",
+        "EN": "Dedicated Windows partition management, WIM/VHD/ISO imaging, SMART IOCTL diagnostics, VSS snapshots, and BCD boot partition recovery"
+      },
+      "icon": "HardDrive",
+      "tabId": "disk",
+      "enabled": true,
+      "standalone": true,
+      "category": "disk",
+      "requireAdmin": true,
+      "window": {
+        "title": "AhBi_Simple_Parttion - Disk & Partition Manager",
+        "width": 1280,
+        "height": 820
+      }
+    }
+  ],
+  "loaderSettings": {
+    "allowModuleSwitching": false,
+    "showExeBadge": true,
+    "standaloneQueryParam": "app",
+    "enableFaultIsolation": true,
+    "sharedVendorScope": true
+  }
+}

@@ -1,0 +1,141 @@
+# 🛠 AhBi_Simple_Parttion v1.0.4 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.4 (자아성찰·심층 감사 오류 일괄 수정: PowerShell/CMD 이스케이프, GPT 보호 삭제·복구, Tauri WinPE 부트스트랩, 모달 예외 처리, C++ 버퍼 안전성 강화)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. PowerShell · DiskPart · CMD 스크립트 정합성 수정
+- `src/services/partitionPendingEngine.ts`:
+  - `case 'create'`(Recovery 파티션) 및 `case 'format'`(볼륨 레이블 지정)의 PowerShell `| diskpart` 문자열 내부에 이스케이프되지 않은 큰따옴표(`label="Recovery"`, `label="${safeLabel}"`, `set id="..."`)가 들어가 PowerShell 파싱 오류가 발생하던 결함을 `dpCmds` 단일 소스 + ``"`"` `` 이스케이프로 수정하고 GPT Recovery `set id`를 비인용 GUID로 정렬했습니다.
+  - `case 'delete'`에서 보호된 GPT 파티션(`recovery`/`efi`/`reserved`)의 `set id=ebd0a0a2-...` 강제 폴백을 `Remove-Partition` 이전 무조건 실행에서 `catch` 블록 내부(`diskpart` 실패 시에만)로 이동해, `Remove-Partition` 성공 시 이전 `$LASTEXITCODE` 잔류값으로 오작동할 위험을 제거했습니다.
+  - `case 'letter'` 폴더 마운트 경로의 PowerShell 따옴표 이스케이프(``assign mount=\`"${safeMount}\`""``)를 교정했습니다.
+  - 참고: `DiskTab.tsx`는 이미 WinPE 직접 실행 경로에서 드라이브 문자가 있는 `rename` 작업을 `label` 명령으로 선행 처리하고 있으며, 드라이브 문자가 없는 파티션의 경우 조용히 건너뛰지 않고 경고 로그를 출력하도록 보완했습니다.
+- `src/services/powerShellCommands.ts`:
+  - 한국어 Windows `vssadmin list shadowstorage` 빈 결과(`쿼리에 해당하는 항목이 없습니다|항목이 없습니다`) 판별을 추가했습니다.
+  - `Set-ItemProperty -PropertyType DWORD` 오용을 `New-ItemProperty -PropertyType DWord -Force`로 수정했습니다.
+  - `Enable-ComputerRestore -Drive "$env:SystemDrive"`에 누락된 끝 역슬래시(`\\`)를 추가해 루트 디렉터리 경로 규격을 준수했습니다.
+- `src/tabs/DiskTab.tsx`:
+  - `bcdboot` CMD 폴백의 괄호 안 파이프라인 `(echo ... ^& echo ...) | diskpart`에서 잘못 이스케이프된 `^&`를 `&`로 수정해 DiskPart가 각 명령을 별도 줄로 인식하도록 교정했습니다.
+  - CMD/WinPE 직접 모드에서 드라이브 문자가 없는 `rename` 작업 건너뜀 시 경고 로그를 남기도록 보완했습니다.
+
+### 2. 런타임 부트스트랩 · 모달 안정성 수정
+- `src/services/systemBootstrapper.ts`: `systemApi.getRuntimeEnv()` 패스트패스 및 PowerShell 없는 CMD 폴백을 Electron 전용에서 Electron + Tauri(`isDesktop`) 공용으로 확장했습니다.
+- `src/components/modals/repair/BootRepairWizardModal.tsx`: `osLetter`/`bootLetter`를 단일 `[A-Z]` 문자로 엄격 정규화하고, 폴더 선택 다이얼로그 결과에 `/^[A-Za-z]:/` 검증을 추가했으며(UNC 경로 오인 방지), `bootrec /rebuildbcd`에 `'A'` / `echo A|` 파이프를 적용해 비대화형 실행 행(Hang)을 방지했습니다.
+- `src/components/modals/repair/ChkdskWizardModal.tsx`: `-Verb RunAs` 상승 실행 폴백, `start "" cmd /k` 구문 교정, `runCommand` 반환값 확인 및 `errorMsg` 배너 표시, 모달 재오픈 시 이전 오류 초기화를 적용했습니다.
+- `src/components/modals/disk/IsoManagerModal.tsx`: 다중 파티션 VHD/VHDX `Get-Volume` 배열 처리 및 `ConvertTo-Json -InputObject @($results)` 정규화, `defaultDismount`/`defaultMountNew` 실패 예외 전파 및 `actionError` 배너 표시를 추가했습니다.
+- `src/components/modals/disk/ChangeLetterModal.tsx`: 불필요한 삼항식 제거, `safeParams.part` 참조 일원화, `path` 모드 빈 경로 전송 방지 가드를 추가했습니다.
+- `src/components/modals/disk/FormatPartitionModal.tsx`: `initialParams.part`를 `safeParams.part`로 통일했습니다.
+
+### 3. 네이티브 C++ 버퍼 안전성 강화
+- `src/native/AhBiBcdBoot.cpp`: `AhBiBcd_RepairBcdStore()`가 전달받은 `maxLogLen`을 무시하고 `wsprintfW`를 호출하던 결함을 `_snwprintf_s(..., _TRUNCATE, ...)`로 수정하고 `mountPoint` 포맷을 `swprintf_s`로 교체했습니다.
+- `src/native/AhBiVssLite.cpp`: `MAX_PATH` 이상 경로에서 `wcscpy_s`/`swprintf_s`가 잘못된 매개변수 중단(abort)을 유발하지 않도록 `wcsncpy_s`/`_snwprintf_s(..., _TRUNCATE, ...)` 및 길이 검증으로 교체했습니다.
+- `src/services/ahbiyout-core.cpp`: 임시 `.ps1`/`.txt` 스크립트 경로 및 BCD 백업 후보 경로의 `wsprintfW`를 `_snwprintf_s(..., MAX_PATH, _TRUNCATE, ...)` / `swprintf_s`로 교체했습니다.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v1.0.3 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.3 (장시간 작업 타임아웃 해제, NVMe SMART 프로토콜 오류·C++ 셸 라우팅·Tauri WinPE·한글 VSS 파싱 및 외부 실행 검증 수정)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 장시간 작업 타임아웃 및 셸 라우팅 수정
+- `main.js`, `src-tauri/src/lib.rs`, `src/services/ahbiyout-core.cpp`, `src/services/systemApi.ts`: WIM 캡처·적용·내보내기, DISM, CHKDSK 등 장시간 작업이 2~3분 만에 강제 종료되던 고정 타임아웃을 **60분(3600초)**으로 동적 확장하고 일반 명령 타임아웃(120~180초)은 유지했습니다.
+- `src/services/ahbiyout-core.cpp`: `ExtractShellCommand()`가 `cmd`보다 `ps`를 우선 선택하도록 수정(PowerShell 존재 여부 `HasPowerShellExecutable()` 확인)해 C++ 엔진 사용 시 VSS 기반 WIM 캡처가 간이 CMD 폴백으로 우회되던 결함을 해결했습니다.
+- `src-tauri/src/lib.rs`, `src/services/systemApi.ts`: Tauri 네이티브 `run_cmd` 커맨드를 추가해 PowerShell 없는 WinPE Tauri 빌드에서도 CMD를 직접 실행하도록 수정하고, 비-C++ Tauri 경로의 `diskpartScripts`/CMD 폴백 누락 및 `restart_as_admin` 취소 시 중복 UAC 프롬프트를 제거했습니다.
+- `src-tauri/src/lib.rs`, `src-tauri/build.rs`: C++ 사이드카 스텁 바이너리를 PE `MZ` 헤더 검증으로 감지해 즉시 폴백 처리하고 빌드 시 `cargo:warning`을 출력합니다.
+
+### 2. 네이티브 C++ 엔진 버그 수정
+- `src/native/AhBiDiskRaw.cpp`: `#ifndef ProtocolTypeNvme`가 `winioctl.h`의 enum(`3`)을 가려 `2`(`ProtocolTypeAta`)로 요청하던 치명적 버그를 `AHBI_PROTOCOL_TYPE_NVME = 3` 상수로 수정하고, 파티션-볼륨 매칭에 `extentLength` 검증을 추가했습니다.
+- `src/native/AhBiSysRestore.cpp`: `RunProcessSilent()`의 1024자 고정 버퍼 잘림을 동적 `std::vector<wchar_t>`로 교체하고 타임아웃 시 `TerminateProcess`를 호출하며, `DisableProtection`의 `'C'` 하드코딩을 `SystemDrive` 환경 변수 기준으로 개선하고 `<cwctype>`를 추가했습니다.
+- `src/native/AhBiBcdBoot.cpp`: 길이 검증 없는 `wsprintfW`를 `swprintf_s`로 교체했습니다.
+
+### 3. 디스크 워크플로 · 모달 · 한국어 VSS 호환성 수정
+- `src/components/modals/disk/ImagingProgressModal.tsx`: 부모 리렌더링 시 타이머와 진행바가 영구 정지되던 `useEffect` 의존성/클린업 버그를 수정했습니다.
+- `src/components/modals/disk/VssManagerModal.tsx`: 기본 폴백 핸들러의 드라이브/ID/경로 인자를 검증·이스케이프하고, 이미 중지된 `vss` 서비스 재시작 시 실패 오판을 방지했습니다.
+- `src/services/diskService.ts`: Tier 3 PowerShell 존재 확인이 Tauri WinPE 환경에서도 `systemApi.getRuntimeEnv()`를 참조하도록 수정했습니다.
+- `src/tabs/DiskTab.tsx`:
+  - `runExternal` 기반 작업(대기열 적용, Win11 구조 생성, 부팅 복구, BCD 백업/복원, VHD 생성/연결/분리/압축)이 창만 열린 시점에 완료·성공 처리되던 문제를 외부 실행 시작 안내 로그로 정정했습니다.
+  - `handleBootRepair` 드라이브 문자 검증 및 UEFI 모드 `bootsect /mbr` 생략, `handleDeepBootRepair`/`handleRebuildBcd` 사용자 선택 드라이브 우선 존중, `handleRebuildBcd` CMD 폴백의 순수 CMD 루프 전환을 적용했습니다.
+  - `handleExportImage`, `handleBcdBackup`, `handleBcdRestore`, VHD 작업의 경로/인자 이스케이프를 보강하고, `handleBcdRestore`의 `Read-Host` 비대화형 행(Hang) 가능성을 제거했습니다.
+  - VSS 조회(`fetchShadowCopies`)에서 `C`–`Z` 전체 드라이브 스캔, 한국어 Windows `그림자 복사본 ID:`/`대체 이름:` 정규식 지원, `$mounts` 조회 키 끝 `\` 정규화를 적용했습니다.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v1.0.2 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.2 (WIM/VSS/ISO/파티션 엔진 결함 수정 및 Electron·Tauri·C++ 핸들러 하드닝)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 디스크·WIM·VSS·ISO 및 파티션 대기열 엔진 수정
+- `src/tabs/DiskTab.tsx`:
+  - WIM 캡처(`handleCaptureWim`)의 `CaptureDir` 끝 역슬래시 정규화(드라이브 루트 `C:\` 유지, 하위 폴더 끝 `\` 제거)로 DISM Error 87을 방지하고, PowerShell 없는 WinPE 환경 CMD 폴백 시 안내 로그를 출력하도록 보완했습니다.
+  - WIM 적용(`finalizeExecuteApplyWim`)에 인덱스 인자 전달을 반영하고, 수동 EFI `bcdboot` 경로 정규화·인용 처리를 강화했습니다.
+  - ISO/VHD 관리자(`handleOpenIsoManager`)의 단일 객체 JSON 파싱(`ConvertTo-Json -InputObject @(...)`), 비동기 `runExternal` → 동기 `systemApi.runPowerShell`/`diskpart` 전환을 적용했습니다.
+  - VSS 관리자/상태 모니터(`runVssSyncCommand`, `handleOpenVssManager`, `handleOpenVssStatusMonitor`)를 동기 IPC 결과 검증 구조로 통일하고 Tauri 환경에서 `diskpart` 순차 실행이 차단되지 않도록 허용했습니다.
+- `src/services/partitionPendingEngine.ts`: `case 'create'`에서 `recovery` 파티션 유형 생성(GPT Recovery GUID `de94bba4-...` + `0x8000000000000001` 속성 / MBR ID `27`, 드라이브 문자 미할당)을 정식 지원했습니다.
+- `src/components/modals/disk/VssManagerModal.tsx`: `defaultFetchShadowStorage`의 하드코딩 더미 응답을 영문/한글 `vssadmin list shadowstorage` 실데이터 파서로 교체했습니다.
+- `src/components/modals/ModalRenderer.tsx`: `DISK_BATCH_CREATE` 폴백 초기 파라미터를 `BatchCreateModal` 옵션(`win11_standard`, 빈 `winSize`)과 일치시켰습니다.
+
+### 2. Electron · Tauri · 네이티브 C++ 및 인스톨러 하드닝
+- `src/services/systemApi.ts`: Tauri 모드에서 `getRuntimeEnv()`가 `env-probe` 사이드카를 통해 실제 WinPE/관리자/PowerShell 상태를 조회하고, `getNativeDiskInfo()`가 `nativeDiskRaw.scanTopology()` 직접 IOCTL 스캔을 반환하도록 연결했습니다.
+- `main.js`: `executeDiskpartScript()` 임시 스크립트를 UTF-16LE + BOM으로 기록해 한글 볼륨 라벨 깨짐을 방지하고, `run-cpp-sidecar`에 120초 타임아웃 및 중복 완료 가드를 추가했습니다.
+- `src-tauri/src/lib.rs`: `run_powershell` 및 `run_cpp_sidecar`를 `tauri::async_runtime::spawn_blocking` + 파이프 드레인 + 타임아웃 종료(`kill`) 구조로 전환하고, `check_is_admin` WinPE/`fltmc` 판별 및 `restart_as_admin` UAC 취소/실패 오류 반환을 추가했습니다.
+- `src/native/AhBiFileUnlock.cpp`: `SafeGetHandlePath`의 위험한 `TerminateThread` 호출을 `std::shared_ptr` + `CancelSynchronousIo`로 대체하고, `AhBiFile_ForceKillLockingProcesses`가 대상 프로세스 종료 실패 시 `false`를 반환하도록 수정했습니다.
+- `package.json`: `nsis.createDesktopShortcut`을 `false`로 조정해 `installer.nsh`의 대화형 바탕화면 바로가기 선택 프롬프트가 정상 동작하도록 정렬했습니다.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v1.0.1 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.1 (자아성찰·심층 점검 기반 C++ 네이티브 안전성·WinPE 격리·다중 디스크 호환성 개선 및 문서 정비)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 네이티브 C++ 엔진 교착·버퍼·오프라인 오동작 방지
+- `src/native/AhBiSysRestore.cpp`: `RunProcessCaptureUtf8`의 블로킹 `ReadFile` 루프를 `PeekNamedPipe` + 타임아웃 + `TerminateProcess` 기반으로 교체하고, 고정 `1024`자 `swprintf_s` 버퍼를 `std::wstring` 동적 조립으로 안전화했으며 `SystemDrive` 환경 변수를 반영했습니다.
+- `src/native/AhBiVssLite.cpp`: `ListShadowVolumesJson`에 `PeekNamedPipe` + 10초 타임아웃 + `TerminateProcess`를 적용하고, `RegSaveKeyExW` 폴백이 오프라인 Windows 드라이브(`D:` 등) 요청 시 실행 중인 호스트/WinPE 라이브 하이브를 저장하지 않도록 실행 드라이브 일치 검증을 추가했습니다.
+- `src/native/AhBiBcdBoot.cpp`: `bcdboot` 타임아웃 시 좀비 프로세스를 종료(`TerminateProcess`)하고, 명령행 버퍼를 `std::wstring`으로 동적 조립하며 `<string>` 헤더를 명시했습니다.
+- `src/services/ahbiyout-core.cpp`: `ExecuteDiskpartTempFile`이 `diskpart /s`에서 한글 등 비ASCII 라벨이 깨지지 않도록 **UTF-16LE + BOM** 형식으로 임시 스크립트를 저장하게 수정하고, 미지원 액션 종료 코드를 `1`로 정렬했습니다.
+
+### 2. 드라이브 하드코딩 제거 및 다중 디스크 안전성 강화
+- `src/services/powerShellCommands.ts`: `repair-enable-system-restore`, `repair-reset-system-restore`, `repair-create-custom-restore-point`의 `'C:'` 하드코딩을 `payload.drive` 정규화 값으로 통일했습니다.
+- `src/tabs/DiskTab.tsx`: `handleSetupWin11Structure`에서 미사용 드라이브 문자를 자동 선택하도록 개선하고, `bcdboot` 레거시 CMD 폴백이 무조건 `disk 0` / `S:`를 가정하던 문제를 현재 `disks` 스냅샷 기반 디스크 번호·빈 문자 선택으로 수정했습니다.
+
+### 3. 문서 체계(`docs/`) 및 버전 관리 보강
+- `docs/ARCHITECTURE.md`를 신규 작성해 3계층 런타임(Electron/Tauri/WinPE), C++ 네이티브 모듈, 단일 진실 공급원(SSoT) 버전 동기화 및 릴리스 파이프라인을 문서화했습니다.
+- `scripts/sync_version.js`로 전체 프로젝트를 `v1.0.1`로 동기화했습니다.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v1.0.0 (메이저) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.0 (버전 초기화 및 안정화 기준선 구축)
+- **배포일**: 2026년 12월 27일
+- **구분**: 메이저(MAJOR)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 버전 체계 초기화 (`v1.0.0`)
+- 모든 버전 동기화 대상 파일(`package.json`, `public/config.json`, `public/module-manifest.json`, `src-tauri/tauri.conf.json`, `src/constants.tsx`, `src/components/Header.tsx`, `installer.nsh`, `AhBi_Simple_Parttion.iss`, `README.md`, `*.bat`, `scripts/sync_version.js`)을 `v1.0.0` 기준으로 초기화하고 단일 진실 공급원(SSoT)으로 정렬했습니다.
+
+### 2. 디스크 진단·부팅 복구·VSS 안정성 수정
+- `src/components/modals/disk/DiskSmartModal.tsx`: 네이티브 C++ `querySmart()`의 JSON 문자열(`rawDetail.output`)을 정상 파싱하도록 수정하고, 실패 응답이 정상 상태로 오인되지 않도록 보완했습니다.
+- `src/components/modals/repair/BootRepairWizardModal.tsx`: 기본 `ALL` 모드에서도 UEFI 시스템의 미마운트 ESP 자동 마운트 및 OS 드라이브 보호 가드를 적용하고, `bootrec /rebuildbcd` 실패 결과를 정확히 표시하도록 수정했습니다.
+- `src/components/modals/disk/VSSStatusMonitor.tsx`, `src/components/modals/ModalRenderer.tsx`: 모든 복구 액션 반환값(`success`/`error`)을 검증·로그화하고, 하드코딩된 `'C:'`를 `targetDrive`로 대체했으며, 데스크톱 환경에서 핸들러 누락 시 가짜 정상 데이터를 반환하지 않도록 차단했습니다.
+
+### 3. 권한 상승·종료 정리·파티션 배치·CI/인스톨러 개선
+- `src/services/systemApi.ts`: Tauri `restartAsAdmin` 폴백에 `sanitizeForPowerShell()` 이스케이프를 적용하고, 권한 상승 실패 시 창을 닫거나 성공(`true`)을 반환하지 않도록 수정했습니다.
+- `src/App.tsx`: RAM 가속 모드 종료 시 CMD 메타문자/경로 순회 필터링을 보강하고, `quitApp()` 전에 정리 명령 스폰을 대기하도록 개선했습니다.
+- `src/services/partitionPendingEngine.ts`: 배치 레이아웃 생성 시 기존 볼륨과 충돌하지 않는 빈 드라이브 문자(`S`/`W` 우선)를 동적으로 선택하도록 수정했습니다.
+- `.github/workflows/release.yml`: `electron-builder`에 `--publish never`를 추가해 중복 발행을 방지하고, 인스톨러 산출물 존재 검증 및 태그 일치 검사를 추가했습니다.
+- `installer.nsh`: 기존 설치 감지 시 NSIS/Inno Setup을 구분해 해당 무인 제거 플래그를 전달하고, 대화형 설치 시 바탕화면 바로가기 생성 여부를 사용자에게 확인하도록 개선했습니다.

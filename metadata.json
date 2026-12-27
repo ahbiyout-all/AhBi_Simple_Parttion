@@ -1,0 +1,9 @@
+{
+  "name": "AhBi_Simple_Parttion",
+  "description": "Focused Windows Disk & Partition Manager with visual partition map, pending operation queue, WIM/VHD/ISO imaging, SMART diagnostics, and BCD boot recovery.",
+  "developer": "AhBiYout",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,74 @@
+===============================================================================
+AhBi_Simple_Parttion - 최종 사용자 라이선스 계약 (EULA)
+AhBi_Simple_Parttion - End User License Agreement (EULA)
+===============================================================================
+개발자 / Developer : AhBiYout (GitHub: https://github.com/AhBiYout-all)
+소속회사 / Company : (주)청운정보시스템 (https://www.cisnet.co.kr)
+공식 블로그 / Blog : https://ahbiyoutvibe.blogspot.com/
+저작권 / Copyright : Copyright (c) 1998-2026 AhBiYout. All rights reserved.
+===============================================================================
+
+[한국어 라이선스 선언]
+
+제1조 (사용 허가)
+AhBi_Simple_Parttion(이하 "소프트웨어")은 Windows 및 WinPE 환경에서 디스크 및
+파티션 관리, 이미징, 진단, 부팅 복구를 수행하기 위해 제공되는 유틸리티입니다.
+사용자는 본 동의서에 동의함으로써 소프트웨어를 설치하고 실행할 수 있는 비독점적
+사용 권한을 부여받습니다.
+
+제2조 (데이터 백업 및 사용자 책임)
+본 소프트웨어는 디스크 파티션 분할, 포맷, 삭제, WIM/VHD 이미징 및 BCD 부팅
+레코드 변경 등 시스템 핵심 영역에 직접 접근합니다. 사용자는 중요한 작업을
+실행하기 전에 반드시 데이터를 별도 저장소에 백업해야 하며, 부주의한 조작이나
+하드웨어 결함으로 인한 데이터 손실에 대해 개발자 및 소속회사는 법적 책임을
+지지 않습니다.
+
+제3조 (제한 사항)
+사용자는 본 소프트웨어를 역공학, 디컴파일하거나 악의적인 목적으로 변조하여
+배포할 수 없습니다. 또한 불법적인 상업적 재판매를 금합니다.
+
+제4조 (업데이트 및 방화벽 규칙)
+설치 과정에서 소프트웨어의 정상 실행 및 GitHub Releases 기반 업데이트 확인을
+위해 Windows 방화벽 규칙이 자동으로 등록될 수 있습니다. 자동 업데이트는
+항상 사용자의 명시적 확인 후 진행됩니다.
+
+제5조 (무보증 원칙)
+본 소프트웨어는 "있는 그대로(AS IS)" 제공되며, 상품성, 특정 목적 적합성 및
+무결성에 대한 명시적·묵시적 보증을 포함하지 않습니다.
+
+-------------------------------------------------------------------------------
+
+[English License Agreement]
+
+Article 1 (Grant of License)
+AhBi_Simple_Parttion (the "Software") is a disk and partition management,
+imaging, diagnostics, and boot recovery utility designed for Windows and WinPE.
+By accepting this agreement, you are granted a non-exclusive license to install
+and use the Software.
+
+Article 2 (Data Backup and User Responsibility)
+The Software performs direct operations on system-critical storage structures
+including partitioning, formatting, deletion, WIM/VHD imaging, and BCD boot
+repair. You must back up all important data before executing disk operations.
+The developer and affiliated organization assume no liability for data loss
+caused by improper operation or hardware failure.
+
+Article 3 (Restrictions)
+You may not reverse engineer, decompile, modify for malicious purposes, or
+redistribute/resell the Software for unauthorized commercial use.
+
+Article 4 (Updates and Firewall Rules)
+During installation, Windows Firewall rules may be silently registered for the
+required application binaries to support normal operation and GitHub Releases
+update checks. All self-updates require explicit user confirmation.
+
+Article 5 (Disclaimer of Warranty)
+This Software is provided "AS IS" without warranty of any kind, express or
+implied, including but not limited to merchantability or fitness for a
+particular purpose.
+
+===============================================================================
+설치를 계속 진행하면 위 한국어 및 영어 라이선스 조건에 모두 동의한 것으로
+간주됩니다. / By continuing installation, you agree to both the Korean and
+English terms above.
+===============================================================================

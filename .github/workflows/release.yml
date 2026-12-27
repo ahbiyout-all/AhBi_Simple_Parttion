@@ -1,0 +1,127 @@
+name: Build and Publish Windows Installer Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-windows-installer:
+    name: Build & Release Windows Installer (PC Only)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24 (Node 20 EOL 대응)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install Node Dependencies
+        run: npm ci
+
+      - name: Synchronize Version Consistency
+        id: sync_ver
+        run: |
+          node scripts/sync_version.js
+          node -e "
+            const p = require('./package.json');
+            const fs = require('fs');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'VERSION=' + p.version + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'VERSION_TAG=v' + p.version + '\n');
+          "
+
+      - name: Build Web Frontend (Vite)
+        run: npm run build
+        env:
+          VITE_PORT: 28080
+
+      - name: Setup Developer Command Prompt for C++ Sidecar
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile Static Native C++ Sidecar (ahbiyout_core.exe)
+        shell: cmd
+        run: |
+          if not exist bin mkdir bin
+          cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc /Fe:bin\ahbiyout_core.exe src\services\ahbiyout-core.cpp src\native\AhBiDiskRaw.cpp src\native\AhBiVssLite.cpp src\native\AhBiBcdBoot.cpp src\native\AhBiFileUnlock.cpp src\native\AhBiSysRestore.cpp /link Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib
+
+      - name: Build Unpacked App & NSIS Installer (electron-builder)
+        run: npx electron-builder --win --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Ensure Inno Setup 6 & Compile Unpacked Multi-File Installer (.iss)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "AhBi_Simple_Parttion.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Stage Installer-Only Release Assets
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}" -ne "${{ steps.sync_ver.outputs.VERSION_TAG }}") {
+            throw "Git tag (${{ github.ref_name }}) does not match package.json version (${{ steps.sync_ver.outputs.VERSION_TAG }})"
+          }
+          New-Item -ItemType Directory -Force -Path "release\publish" | Out-Null
+          $innoFiles = @(Get-ChildItem -Path "Output" -Filter "AhBi_Simple_Parttion-Setup-*.exe" -File -ErrorAction SilentlyContinue)
+          $nsisFiles = @(Get-ChildItem -Path "release" -Filter "AhBi_Simple_Parttion-NSIS-Setup-*.exe" -File -ErrorAction SilentlyContinue)
+          if ($innoFiles.Count -eq 0) { throw "Missing Inno Setup installer under Output/" }
+          if ($nsisFiles.Count -eq 0) { throw "Missing NSIS installer under release/" }
+          $innoFiles | Copy-Item -Destination "release\publish\" -Force
+          $nsisFiles | Copy-Item -Destination "release\publish\" -Force
+          Write-Host "Staged installer assets:"
+          Get-ChildItem -Path "release\publish" | Format-Table Name, Length
+
+      - name: Extract Patch Notes for Release Body
+        shell: bash
+        run: |
+          node -e "
+            const fs = require('fs');
+            try {
+              const txt = fs.readFileSync('docs/PATCH_NOTES.md', 'utf8');
+              const sections = txt.split(/^# /m).filter(Boolean);
+              const latest = sections[0] ? '# ' + sections[0] : txt.slice(0, 2500);
+              fs.writeFileSync('RELEASE_CHANGELOG.md', latest.trim());
+            } catch (e) {
+              fs.writeFileSync('RELEASE_CHANGELOG.md', 'AhBi_Simple_Parttion Release ' + process.env.GITHUB_REF_NAME);
+            }
+          "
+
+      - name: Publish GitHub Release (Installer Files ONLY)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.sync_ver.outputs.VERSION_TAG }}
+          name: AhBi_Simple_Parttion ${{ steps.sync_ver.outputs.VERSION_TAG }}
+          body_path: RELEASE_CHANGELOG.md
+          draft: false
+          prerelease: false
+          files: |
+            release/publish/*Setup*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

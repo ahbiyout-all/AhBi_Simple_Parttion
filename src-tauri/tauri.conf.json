@@ -1,0 +1,25 @@
+{
+  "productName": "AhBi_Simple_Parttion",
+  "version": "1.0.4",
+  "identifier": "com.ahbiyout.simplepartition",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "../icon.ico"
+    ],
+    "publisher": "CISNET / AhBiYout",
+    "copyright": "Copyright © 1998-2026 AhBiYout. All rights reserved.",
+    "shortDescription": "AhBi_Simple_Parttion for Windows",
+    "longDescription": "AhBi_Simple_Parttion - Windows Disk & Partition Management, Imaging & Boot Recovery Suite - CISNET (http://www.cisnet.co.kr/)"
+  }
+}

@@ -1,0 +1,162 @@
+# =======================================================================
+# AhBi_Simple_Parttion - Official Core .gitignore Specification
+# Developer  : AhBiYout (GitHub: AhBiYout-all)
+# Repository : https://github.com/AhBiYout-all/AhBi_Simple_Parttion
+# Purpose    : Strictly ensure ONLY core build-critical sources, official
+#              docs, configs, and build scripts are tracked on GitHub.
+# =======================================================================
+
+# -----------------------------------------------------------------------
+# 1. Local GitHub Push, Sync & Maintainer Scripts (STRICT EXCLUSION)
+# -----------------------------------------------------------------------
+github_sync.bat
+github_release.bat
+prepare_github_core.bat
+scripts/export_github_core.js
+github_core/
+release_notes_temp.md
+RELEASE_CHANGELOG.md
+BUILD_MANIFEST.json
+
+# -----------------------------------------------------------------------
+# 2. Node Dependencies & Package Manager Artifacts
+# -----------------------------------------------------------------------
+node_modules/
+.npm/
+.pnp
+.pnp.js
+package-lock.json.bak
+bun.lock
+bun.lockb
+yarn-error.log*
+pnpm-debug.log*
+
+# -----------------------------------------------------------------------
+# 3. Build Outputs, Bundles, Installers & Packaging Artifacts
+# -----------------------------------------------------------------------
+/dist/
+/dist-ssr/
+/dist_electron/
+/build/
+/bin/
+/release/
+/Output/
+/modules/
+.vite/
+.turbo/
+.cache/
+out/
+target/
+*.msi
+*.appx
+*.zip
+*.7z
+*.rar
+*.tar.gz
+*.blockmap
+latest.yml
+
+# -----------------------------------------------------------------------
+# 4. Native & Compiled Binaries (C++, Windows PE, Rust, Objects)
+# -----------------------------------------------------------------------
+*.exe
+*.dll
+*.so
+*.dylib
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+*.idb
+*.pch
+*.res
+*.res.*
+ahbiyout_core.exe
+AhBiYout_*.exe
+AhBi*.dll
+
+# -----------------------------------------------------------------------
+# 5. Tauri & Rust Native Build Artifacts
+# -----------------------------------------------------------------------
+src-tauri/target/
+src-tauri/bin/
+
+# -----------------------------------------------------------------------
+# 6. Environment Variables, Personal Info & Secret Configurations
+# -----------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.pfx
+*.p12
+secrets.*
+credentials.*
+personal_*
+private_*
+
+# -----------------------------------------------------------------------
+# 7. Logs, Backups & Diagnostic Traces
+# -----------------------------------------------------------------------
+logs/
+Logs/
+Backups/
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# -----------------------------------------------------------------------
+# 8. IDE, Editor & OS Generated Files
+# -----------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swo
+*.swn
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# -----------------------------------------------------------------------
+# 9. Temporary, Scratch & Generator Scripts
+# -----------------------------------------------------------------------
+temp/
+tmp/
+*.tmp
+*.temp
+*.bak
+check_*.ts
+check_*.js
+fix_*.ts
+fix_*.py
+fix_*.js
+clean_*.ts
+final_*.ts
+find_*.ts
+restore.js
+gen_*.ts
+gen_*.js
+apply_*.ts
+test.ts
+test.js
+
+# -----------------------------------------------------------------------
+# 10. AI Studio & Platform Metadata
+# -----------------------------------------------------------------------
+.aistudio/
