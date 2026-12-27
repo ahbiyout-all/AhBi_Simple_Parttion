@@ -17,6 +17,7 @@
 #include <shellapi.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include "../native/AhBiNativeSuite.h"
 
 // -------- UTF-8 / UTF-16LE Conversion --------
@@ -37,6 +38,90 @@ static std::string WideToUtf8(const std::wstring& wstr) {
     WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), (int)wstr.length(), &out[0], needed, NULL, NULL);
     return out;
 }
+
+static std::string CodePageToUtf8(const std::string& raw, UINT cp) {
+    if (raw.empty() || raw.size() > 0x7FFFFFFFU) return "";
+    int needed = MultiByteToWideChar(cp, 0, raw.data(), (int)raw.size(), NULL, 0);
+    if (needed <= 0) return "";
+    std::wstring wide(needed, L'\0');
+    MultiByteToWideChar(cp, 0, raw.data(), (int)raw.size(), &wide[0], needed);
+    return WideToUtf8(wide);
+}
+
+static std::string EnsureUtf8FromProcessBytes(const std::string& raw) {
+    if (raw.empty()) return "";
+    if (raw.size() >= 2 && (unsigned char)raw[0] == 0xFF && (unsigned char)raw[1] == 0xFE) {
+        size_t wlen = (raw.size() - 2) / 2;
+        if (wlen == 0) return "";
+        std::wstring wide(wlen, L'\0');
+        memcpy(&wide[0], raw.data() + 2, wlen * sizeof(wchar_t));
+        return WideToUtf8(wide);
+    }
+    const std::string payload =
+        (raw.size() >= 3 && (unsigned char)raw[0] == 0xEF && (unsigned char)raw[1] == 0xBB && (unsigned char)raw[2] == 0xBF)
+        ? raw.substr(3)
+        : raw;
+    if (payload.empty()) return "";
+    if (payload.size() <= 0x7FFFFFFFU &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, payload.data(), (int)payload.size(), NULL, 0) > 0) {
+        return payload;
+    }
+    UINT oemCp = GetOEMCP();
+    if (oemCp != CP_UTF8) {
+        std::string converted = CodePageToUtf8(payload, oemCp);
+        if (!converted.empty()) return converted;
+    }
+    UINT acp = GetACP();
+    if (acp != CP_UTF8 && acp != oemCp) {
+        std::string converted = CodePageToUtf8(payload, acp);
+        if (!converted.empty()) return converted;
+    }
+    return payload;
+}
+
+static bool HasDiskpartError(const std::string& outputUtf8) {
+    if (outputUtf8.empty()) return false;
+    std::string lower;
+    lower.reserve(outputUtf8.size());
+    for (unsigned char c : outputUtf8) {
+        if (c >= 'A' && c <= 'Z') lower.push_back((char)(c - 'A' + 'a'));
+        else lower.push_back((char)c);
+    }
+    static const char* const enPatterns[] = {
+        "diskpart has encountered an error",
+        "virtual disk service error",
+        "the arguments specified for this command are not valid",
+        "the disk you specified is not valid",
+        "the partition you specified is not valid",
+        "there is no disk selected",
+        "there is no partition selected",
+        "there is no volume selected",
+        "access is denied"
+    };
+    for (const char* pat : enPatterns) {
+        if (lower.find(pat) != std::string::npos) return true;
+    }
+    // Use pure ASCII \uXXXX wide literals so MSVC/MinGW produce identical UTF-8 regardless of source codepage
+    static const wchar_t* const koPatterns[] = {
+        L"diskpart\uc5d0\uc11c \uc624\ub958\uac00 \ubc1c\uc0dd",
+        L"\uac00\uc0c1 \ub514\uc2a4\ud06c \uc11c\ube44\uc2a4 \uc624\ub958",
+        L"\uc9c0\uc815\ud55c \ub514\uc2a4\ud06c\uac00 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4",
+        L"\uc9c0\uc815\ud55c \ud30c\ud2f0\uc158\uc774 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4",
+        L"\uc9c0\uc815\ud55c \ubcfc\ub968\uc774 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4",
+        L"\uc120\ud0dd\ud55c \ub514\uc2a4\ud06c\uac00 \uc5c6\uc2b5\ub2c8\ub2e4",
+        L"\uc120\ud0dd\ud55c \ud30c\ud2f0\uc158\uc774 \uc5c6\uc2b5\ub2c8\ub2e4",
+        L"\uc120\ud0dd\ud55c \ubcfc\ub968\uc774 \uc5c6\uc2b5\ub2c8\ub2e4",
+        L"\uc774 \uba85\ub839\uc5d0 \uc9c0\uc815\ud55c \uc778\uc218\uac00 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4",
+        L"\uc561\uc138\uc2a4\uac00 \uac70\ubd80\ub418\uc5c8\uc2b5\ub2c8\ub2e4",
+        L"\uc0ac\uc6a9\ud560 \uc218 \uc788\ub294 \uacf5\uac04\uc774 \ucda9\ubd84\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4"
+    };
+    for (const wchar_t* wpat : koPatterns) {
+        std::string u8pat = WideToUtf8(wpat);
+        if (!u8pat.empty() && lower.find(u8pat) != std::string::npos) return true;
+    }
+    return false;
+}
+
 
 // -------- JSON Helpers --------
 static std::string EscapeJsonString(const std::string& input) {
@@ -305,10 +390,11 @@ static std::string ExecuteFullCommandLine(const std::wstring& fullLine, DWORD* o
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 
+    std::string utf8Out = EnsureUtf8FromProcessBytes(raw);
     if (timedOut) {
-        raw.append("\n[ERROR] Command timed out after " + std::to_string(timeoutMs / 1000ULL) + " seconds.");
+        utf8Out.append("\n[ERROR] Command timed out after " + std::to_string(timeoutMs / 1000ULL) + " seconds.");
     }
-    return raw;
+    return utf8Out;
 }
 
 static std::string ExecuteCommandAndGetOutput(const std::string& commandUtf8, DWORD* outExitCode = nullptr, ULONGLONG timeoutMs = 120000ULL) {
@@ -423,10 +509,10 @@ int wmain(int argc, wchar_t* wargv[]) {
         }
         DWORD exitCode = 0;
         std::string out = ExecuteDiskpartTempFile(script, &exitCode);
-        bool ok = (exitCode == 0);
+        bool ok = (exitCode == 0) && !HasDiskpartError(out);
         std::cout << "{\"success\":" << (ok ? "true" : "false")
                   << ",\"output\":\"" << EscapeJsonString(out)
-                  << "\",\"error\":\"" << (ok ? "" : EscapeJsonString(out)) << "\"}" << std::endl;
+                  << "\",\"error\":\"" << (ok ? "" : EscapeJsonString(out.empty() ? "DiskPart execution failed." : out)) << "\"}" << std::endl;
         return ok ? 0 : 1;
     }
 

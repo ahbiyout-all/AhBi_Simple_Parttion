@@ -298,47 +298,33 @@ const getWebMockResponse = (action: string, script?: string): string => {
 export const systemApi = {
   runPowerShell: async (script: string, actionName?: string): Promise<{ success: boolean; output?: string; error?: string }> => {
     return new Promise((resolve) => {
+      const executeOnce = async (): Promise<{ success: boolean; output?: string; error?: string }> => {
+        const isLongRunning = actionName?.includes('WIM') || actionName?.includes('DISM') || actionName?.includes('CHKDSK') || actionName?.includes('imaging-op') || /dism(\.exe)?|chkdsk|\/capture-image|\/apply-image|\/export-image|compact\s+vdisk|repair-volume/i.test(script);
+        // Keep the JS safety timer slightly above native process timeouts (180s normal / 3600s long-running)
+        // so the native runner terminates child processes before the queue advances.
+        const timeoutMs = isLongRunning ? 3660000 : 190000;
+
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const timeoutPromise = new Promise<{ success: boolean; error: string }>((res) => {
+          timer = setTimeout(() => {
+            res({ success: false, error: `Command execution timed out after ${Math.round(timeoutMs / 1000)}s` });
+          }, timeoutMs);
+        });
+
+        try {
+          const executionPromise = systemApi._executePowerShell(script, actionName);
+          return await Promise.race([executionPromise, timeoutPromise]);
+        } catch (err: any) {
+          return { success: false, error: err?.toString() || 'PowerShell execution error' };
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
+
+      // Do NOT auto-retry failed PowerShell commands: disk/format/imaging actions are non-idempotent.
       commandQueue = commandQueue
-        .then(async () => {
-          try {
-            const isLongRunning = actionName?.includes('WIM') || actionName?.includes('DISM') || actionName?.includes('CHKDSK') || actionName?.includes('imaging-op') || /dism(\.exe)?|chkdsk|\/capture-image|\/apply-image|\/export-image|compact\s+vdisk|repair-volume/i.test(script);
-            const timeoutMs = isLongRunning ? 3600000 : 25000;
-
-            let timer: NodeJS.Timeout | null = null;
-            const timeoutPromise = new Promise<{ success: boolean; error: string }>((res) => {
-              timer = setTimeout(() => {
-                res({ success: false, error: `Command execution timed out after ${timeoutMs / 1000}s` });
-              }, timeoutMs);
-            });
-
-            const executionPromise = systemApi._executePowerShell(script, actionName);
-            const result = await Promise.race([executionPromise, timeoutPromise]);
-            if (timer) clearTimeout(timer);
-            return result;
-          } catch (err: any) {
-            return { success: false, error: err?.toString() || 'PowerShell execution error' };
-          }
-        })
-        .catch(async (err) => {
-          try {
-            const isLongRunning = actionName?.includes('WIM') || actionName?.includes('DISM') || actionName?.includes('CHKDSK') || actionName?.includes('imaging-op') || /dism(\.exe)?|chkdsk|\/capture-image|\/apply-image|\/export-image|compact\s+vdisk|repair-volume/i.test(script);
-            const timeoutMs = isLongRunning ? 3600000 : 25000;
-
-            let timer: NodeJS.Timeout | null = null;
-            const timeoutPromise = new Promise<{ success: boolean; error: string }>((res) => {
-              timer = setTimeout(() => {
-                res({ success: false, error: `Command execution timed out after ${timeoutMs / 1000}s` });
-              }, timeoutMs);
-            });
-
-            const executionPromise = systemApi._executePowerShell(script, actionName);
-            const result = await Promise.race([executionPromise, timeoutPromise]);
-            if (timer) clearTimeout(timer);
-            return result;
-          } catch (innerErr: any) {
-            return { success: false, error: innerErr?.toString() || err?.toString() };
-          }
-        })
+        .catch(() => undefined)
+        .then(executeOnce)
         .then((result) => {
           resolve(result);
         });

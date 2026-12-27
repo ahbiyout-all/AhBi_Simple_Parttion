@@ -366,6 +366,61 @@ const Header: React.FC<HeaderProps> = ({
         action: () => runModal('BOOT_REPAIR')
       },
       {
+        id: 'tool_mbr2gpt',
+        env: 'universal' as const,
+        title: isKo ? '무손실 MBR → GPT 변환 (MBR2GPT)' : 'MBR → GPT Conversion (MBR2GPT)',
+        subtitle: isKo ? '데이터 유지 UEFI 전환 및 사전 검증' : 'Validate and convert MBR OS disk to GPT',
+        badge: 'GPT',
+        badgeColor: 'bg-sky-500/20 text-sky-400 border-sky-500/30',
+        keywords: 'mbr gpt mbr2gpt uefi convert 변환 무손실',
+        icon: <HardDrive className="w-4 h-4 text-sky-400 shrink-0" />,
+        action: () => runDiskAction('disk_mbr2gpt')
+      },
+      {
+        id: 'tool_alignment',
+        env: 'universal' as const,
+        title: isKo ? '파티션 4K / 1MB 정렬 점검' : '4K / 1MB Partition Alignment',
+        subtitle: isKo ? 'SSD/NVMe 성능 저하 방지 오프셋 진단' : 'Audit SSD/NVMe partition start offsets',
+        badge: '4K',
+        badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+        keywords: '4k align alignment offset ssd nvme 정렬 최적화',
+        icon: <Activity className="w-4 h-4 text-emerald-400 shrink-0" />,
+        action: () => runDiskAction('disk_alignment')
+      },
+      {
+        id: 'tool_clone',
+        env: 'universal' as const,
+        title: isKo ? 'OS 디스크 복제 및 마이그레이션' : 'OS Disk Clone & Migration',
+        subtitle: isKo ? 'UEFI/MBR 레이아웃+Robocopy+BCDBoot' : 'Clone OS volume and rebuild boot records',
+        badge: 'CLONE',
+        badgeColor: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+        keywords: 'clone migration os ssd copy 복제 마이그레이션',
+        icon: <Layers className="w-4 h-4 text-indigo-400 shrink-0" />,
+        action: () => runDiskAction('disk_clone')
+      },
+      {
+        id: 'tool_baremetal',
+        env: 'universal' as const,
+        title: isKo ? '원클릭 백업 및 베어메탈 복원' : 'One-Click Bare-Metal Backup',
+        subtitle: isKo ? 'DISM WIM 캡처/적용 + BCD 자동 구성' : 'Capture/apply WIM with BCD export/rebuild',
+        badge: 'BMR',
+        badgeColor: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+        keywords: 'backup restore bare metal wim bcd 백업 복원 베어메탈',
+        icon: <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />,
+        action: () => runDiskAction('baremetal_backup')
+      },
+      {
+        id: 'tool_secure_wipe',
+        env: 'universal' as const,
+        title: isKo ? '디스크 완전 삭제 (Zero-Fill)' : 'Secure Disk Wipe (Zero-Fill)',
+        subtitle: isKo ? '시스템 디스크 잠금 + 1/3-Pass 완전 삭제' : 'Locked OS disk + clean all / 3-pass wipe',
+        badge: 'WIPE',
+        badgeColor: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
+        keywords: 'wipe zero fill erase clean all 완전삭제 제로필',
+        icon: <HardDrive className="w-4 h-4 text-rose-400 shrink-0" />,
+        action: () => runDiskAction('disk_secure_wipe')
+      },
+      {
         id: 'set_theme',
         env: 'universal' as const,
         title: isKo ? '환경설정: 테마 & 화면 배율' : 'Settings: Theme & Scale',

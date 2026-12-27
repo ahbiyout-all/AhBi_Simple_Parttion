@@ -20,7 +20,7 @@ set "APP_NAME=AhBi_Simple_Parttion"
 set "APP_EXE=AhBi_Simple_Parttion.exe"
 set "CORE_EXE=ahbiyout_core.exe"
 set "TARGET_PATH=C:\Program Files\%APP_NAME%"
-set "APP_VERSION=1.0.4"
+set "APP_VERSION=2.0.1"
 
 :: Read live version from package.json if available
 if exist "package.json" (

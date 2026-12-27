@@ -1,6 +1,6 @@
 {
   "name": "ahbi-simple-parttion",
-  "version": "1.0.4",
+  "version": "2.0.1",
   "main": "main.js",
   "description": "AhBi_Simple_Parttion - Windows & WinPE Disk & Partition Management Suite",
   "engines": {

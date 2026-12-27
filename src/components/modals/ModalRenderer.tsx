@@ -33,6 +33,14 @@ const ChangeLetterModal = React.lazy(() => import('./disk/ChangeLetterModal'));
 const FormatPartitionModal = React.lazy(() => import('./disk/FormatPartitionModal'));
 const DeletePartitionModal = React.lazy(() => import('./disk/DeletePartitionModal'));
 
+// v2.0.0 Technician Suite & Safety Modals
+const PendingChangesDiffModal = React.lazy(() => import('@/components/disk/PendingChangesDiffModal'));
+const DiskAlignmentModal = React.lazy(() => import('@/components/disk/DiskAlignmentModal'));
+const MbrToGptModal = React.lazy(() => import('@/components/disk/MbrToGptModal'));
+const DiskCloneModal = React.lazy(() => import('@/components/disk/DiskCloneModal'));
+const SecureWipeModal = React.lazy(() => import('@/components/disk/SecureWipeModal'));
+const BareMetalBackupModal = React.lazy(() => import('@/components/disk/BareMetalBackupModal'));
+
 interface ModalRendererProps {
   runSystemAction: RunSystemAction;
   runOnSystem: any;
@@ -119,7 +127,11 @@ const ModalRenderer: React.FC<ModalRendererProps> = ({
     'DISK_CHANGE_LETTER',
     'DISK_FORMAT',
     'DISK_DELETE',
-    'DISK_SMART_DIAGNOSTIC'
+    'DISK_SMART_DIAGNOSTIC',
+    'DISK_ALIGNMENT',
+    'DISK_MBR2GPT',
+    'DISK_CLONE',
+    'BAREMETAL_BACKUP'
   ];
 
   const modalsToRender: { type: ModalType; isMinimized: boolean }[] = [];
@@ -202,7 +214,7 @@ const ModalRenderer: React.FC<ModalRendererProps> = ({
                   </ModalWrapper>
                 )}
                 {type === 'IMAGING_PROGRESS' && (
-                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-md" preventCloseOnOutsideClick={true}>
+                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-2xl" preventCloseOnOutsideClick={true}>
                     <ImagingProgressModal
                       isOpen={true}
                       onClose={handleClose}
@@ -382,7 +394,7 @@ const ModalRenderer: React.FC<ModalRendererProps> = ({
                       })}
                       disks={data?.disks || []}
                       isExecuting={data?.isExecuting || false}
-                      initialParams={data?.initialParams || { disk: 0, size: 'MAX', type: 'Primary' }}
+                      initialParams={data?.initialParams || { disk: 0, size: '', type: 'primary' }}
                     />
                   </ModalWrapper>
                 )}
@@ -438,6 +450,114 @@ const ModalRenderer: React.FC<ModalRendererProps> = ({
                       disks={data?.disks || []}
                       isExecuting={data?.isExecuting || false}
                       initialParams={data?.initialParams || { disk: 0, part: 1 }}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'PENDING_DIFF_PREVIEW' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} isMinimized={isMinimized} type="center" maxWidth="max-w-4xl" preventCloseOnOutsideClick={true}>
+                    <PendingChangesDiffModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      isMock={data?.isMock}
+                      disks={data?.disks || []}
+                      pendingOps={data?.pendingOps || []}
+                      onClose={handleClose}
+                      onConfirmApply={(opts) => {
+                        handleClose();
+                        if (data?.onConfirmApply) data.onConfirmApply(opts);
+                      }}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'DISK_ALIGNMENT' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-4xl">
+                    <DiskAlignmentModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      disks={data?.disks || []}
+                      onClose={handleClose}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'DISK_MBR2GPT' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-3xl" preventCloseOnOutsideClick={true}>
+                    <MbrToGptModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      disks={data?.disks || []}
+                      onClose={handleClose}
+                      onRunOperation={(opts) => {
+                        handleClose();
+                        openModal('IMAGING_PROGRESS', {
+                          ...opts,
+                          onComplete: (ok: boolean) => {
+                            if (ok && data?.onRefresh) data.onRefresh();
+                          }
+                        });
+                      }}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'DISK_CLONE' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-3xl" preventCloseOnOutsideClick={true}>
+                    <DiskCloneModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      disks={data?.disks || []}
+                      onClose={handleClose}
+                      onRunOperation={(opts) => {
+                        handleClose();
+                        openModal('IMAGING_PROGRESS', {
+                          ...opts,
+                          onComplete: (ok: boolean) => {
+                            if (ok && data?.onRefresh) data.onRefresh();
+                          }
+                        });
+                      }}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'DISK_SECURE_WIPE' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} isMinimized={isMinimized} type="center" maxWidth="max-w-3xl" preventCloseOnOutsideClick={true}>
+                    <SecureWipeModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      disks={data?.disks || []}
+                      onClose={handleClose}
+                      onRunOperation={(opts) => {
+                        handleClose();
+                        openModal('IMAGING_PROGRESS', {
+                          ...opts,
+                          onComplete: (ok: boolean) => {
+                            if (ok && data?.onRefresh) data.onRefresh();
+                          }
+                        });
+                      }}
+                    />
+                  </ModalWrapper>
+                )}
+                {type === 'BAREMETAL_BACKUP' && (
+                  <ModalWrapper isOpen={true} onClose={handleClose} onMinimize={handleMinimize} isMinimized={isMinimized} type="center" maxWidth="max-w-3xl" preventCloseOnOutsideClick={true}>
+                    <BareMetalBackupModal
+                      isOpen={true}
+                      lang={lang}
+                      isLight={data?.isLight}
+                      disks={data?.disks || []}
+                      onClose={handleClose}
+                      onRunOperation={(opts) => {
+                        handleClose();
+                        openModal('IMAGING_PROGRESS', {
+                          ...opts,
+                          onComplete: (ok: boolean) => {
+                            if (ok && data?.onRefresh) data.onRefresh();
+                          }
+                        });
+                      }}
                     />
                   </ModalWrapper>
                 )}

@@ -79,10 +79,11 @@ const WimExportModal: React.FC<WimExportModalProps> = ({
 
   // Sync compression type automatically when destImage extension changes
   React.useEffect(() => {
-    if (destImage.toLowerCase().endsWith('.esd')) {
-      setOptions(prev => ({ ...prev, compress: 'recovery' }));
-    } else if (destImage.toLowerCase().endsWith('.wim') && options.compress === 'recovery') {
-      setOptions(prev => ({ ...prev, compress: 'fast' }));
+    const lower = destImage.toLowerCase();
+    if (lower.endsWith('.esd')) {
+      setOptions(prev => (prev.compress === 'recovery' ? prev : { ...prev, compress: 'recovery' }));
+    } else if (lower.endsWith('.wim')) {
+      setOptions(prev => (prev.compress === 'recovery' ? { ...prev, compress: 'fast' } : prev));
     }
   }, [destImage]);
 

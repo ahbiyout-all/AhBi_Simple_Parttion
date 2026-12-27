@@ -15,6 +15,136 @@ struct CommandResult {
     error: Option<String>,
 }
 
+#[derive(serde::Serialize)]
+struct SaveFileResult {
+    success: bool,
+    path: Option<String>,
+    output: Option<String>,
+    error: Option<String>,
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn GetOEMCP() -> u32;
+    fn GetACP() -> u32;
+    fn MultiByteToWideChar(
+        code_page: u32,
+        dw_flags: u32,
+        lp_multi_byte_str: *const u8,
+        cb_multi_byte: i32,
+        lp_wide_char_str: *mut u16,
+        cch_wide_char: i32,
+    ) -> i32;
+}
+
+#[cfg(windows)]
+fn decode_with_codepage(bytes: &[u8], code_page: u32) -> Option<String> {
+    if bytes.is_empty() || bytes.len() > (i32::MAX as usize) {
+        return None;
+    }
+    unsafe {
+        let needed = MultiByteToWideChar(
+            code_page,
+            0,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+            std::ptr::null_mut(),
+            0,
+        );
+        if needed <= 0 {
+            return None;
+        }
+        let mut wide = vec![0u16; needed as usize];
+        let written = MultiByteToWideChar(
+            code_page,
+            0,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+            wide.as_mut_ptr(),
+            needed,
+        );
+        if written <= 0 {
+            return None;
+        }
+        wide.truncate(written as usize);
+        Some(String::from_utf16_lossy(&wide))
+    }
+}
+
+fn decode_process_bytes(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+        let utf16: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+            .collect();
+        return String::from_utf16_lossy(&utf16);
+    }
+    let slice = if bytes.len() >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF {
+        &bytes[3..]
+    } else {
+        bytes
+    };
+    if let Ok(utf8) = std::str::from_utf8(slice) {
+        return utf8.to_string();
+    }
+    #[cfg(windows)]
+    unsafe {
+        let oem_cp = GetOEMCP();
+        if oem_cp != 65001 {
+            if let Some(decoded) = decode_with_codepage(slice, oem_cp) {
+                return decoded;
+            }
+        }
+        let acp = GetACP();
+        if acp != 65001 && acp != oem_cp {
+            if let Some(decoded) = decode_with_codepage(slice, acp) {
+                return decoded;
+            }
+        }
+    }
+    String::from_utf8_lossy(slice).into_owned()
+}
+
+fn is_winpe_env() -> bool {
+    #[cfg(windows)]
+    {
+        if std::path::Path::new("X:\\Windows\\System32\\winpe.bmp").exists() {
+            return true;
+        }
+        if let Ok(sys_drive) = std::env::var("SystemDrive") {
+            if sys_drive.eq_ignore_ascii_case("X:") {
+                return true;
+            }
+        }
+        let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
+        if hklm.open_subkey("System\\CurrentControlSet\\Control\\MiniNT").is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
+fn sanitize_filename(name: &str) -> Option<String> {
+    let leaf = name
+        .rsplit(|c| c == '/' || c == '\\')
+        .next()
+        .unwrap_or("")
+        .trim();
+    let cleaned: String = leaf
+        .chars()
+        .filter(|c| !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\0'))
+        .collect();
+    let cleaned = cleaned.trim().trim_end_matches('.').to_string();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
 fn run_process_with_timeout(
     program: &std::ffi::OsStr,
     args: &[&str],
@@ -67,8 +197,8 @@ fn run_process_with_timeout(
 
     let stdout_bytes = stdout_handle.join().unwrap_or_default();
     let stderr_bytes = stderr_handle.join().unwrap_or_default();
-    let stdout = String::from_utf8_lossy(&stdout_bytes).to_string();
-    let stderr = String::from_utf8_lossy(&stderr_bytes).to_string();
+    let stdout = decode_process_bytes(&stdout_bytes);
+    let stderr = decode_process_bytes(&stderr_bytes);
 
     if timed_out {
         return Err(std::io::Error::new(
@@ -237,8 +367,8 @@ async fn run_cmd(cmd: String) -> CommandResult {
             }
         };
 
-        let stdout = String::from_utf8_lossy(&stdout_handle.join().unwrap_or_default()).to_string();
-        let stderr = String::from_utf8_lossy(&stderr_handle.join().unwrap_or_default()).to_string();
+        let stdout = decode_process_bytes(&stdout_handle.join().unwrap_or_default());
+        let stderr = decode_process_bytes(&stderr_handle.join().unwrap_or_default());
 
         if timed_out {
             return CommandResult {
@@ -359,45 +489,79 @@ async fn get_path(name: String) -> Result<String, String> {
 }
 
 #[command]
-async fn save_file(filename: String, content: String, folder: Option<String>) -> CommandResult {
+async fn save_file(filename: String, content: String, folder: Option<String>) -> SaveFileResult {
     use std::fs;
     use std::path::PathBuf;
 
+    let safe_name = match sanitize_filename(&filename) {
+        Some(n) => n,
+        None => {
+            return SaveFileResult {
+                success: false,
+                path: None,
+                output: None,
+                error: Some("Invalid filename.".to_string()),
+            };
+        }
+    };
+
+    let default_dir = || {
+        if is_winpe_env() {
+            PathBuf::from("X:\\Windows\\Temp\\AhBi_Simple_Parttion\\Logs")
+        } else {
+            PathBuf::from("C:\\AhBi_Simple_Parttion_Data")
+        }
+    };
+
     let mut path = PathBuf::new();
-    
-    if let Some(f) = folder {
+
+    if let Some(f) = folder.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         if f == "documents" {
             if let Some(user_dirs) = directories::UserDirs::new() {
                 if let Some(doc_dir) = user_dirs.document_dir() {
                     path.push(doc_dir);
                     path.push("AhBi_Simple_Parttion_Logs");
+                } else {
+                    path = default_dir();
                 }
+            } else {
+                path = default_dir();
             }
         } else {
             path.push(f);
         }
     } else {
-        path.push("C:\\AhBi_Simple_Parttion_Data");
+        path = default_dir();
     }
-    
+
     if !path.exists() {
         if let Err(e) = fs::create_dir_all(&path) {
-            return CommandResult { success: false, output: None, error: Some(e.to_string()) };
+            return SaveFileResult {
+                success: false,
+                path: None,
+                output: None,
+                error: Some(e.to_string()),
+            };
         }
     }
 
-    path.push(filename);
+    path.push(safe_name);
 
     match fs::write(&path, content) {
-        Ok(_) => CommandResult { 
-            success: true, 
-            output: Some(path.to_string_lossy().into_owned()), 
-            error: None 
-        },
-        Err(e) => CommandResult { 
-            success: false, 
-            output: None, 
-            error: Some(e.to_string()) 
+        Ok(_) => {
+            let saved = path.to_string_lossy().into_owned();
+            SaveFileResult {
+                success: true,
+                path: Some(saved.clone()),
+                output: Some(saved),
+                error: None,
+            }
+        }
+        Err(e) => SaveFileResult {
+            success: false,
+            path: None,
+            output: None,
+            error: Some(e.to_string()),
         },
     }
 }
@@ -406,16 +570,7 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
 async fn check_is_admin() -> bool {
     #[cfg(windows)]
     {
-        if std::path::Path::new("X:\\Windows\\System32\\winpe.bmp").exists() {
-            return true;
-        }
-        if let Ok(sys_drive) = std::env::var("SystemDrive") {
-            if sys_drive.eq_ignore_ascii_case("X:") {
-                return true;
-            }
-        }
-        let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
-        if hklm.open_subkey("System\\CurrentControlSet\\Control\\MiniNT").is_ok() {
+        if is_winpe_env() {
             return true;
         }
 
@@ -466,7 +621,7 @@ async fn restart_as_admin() -> CommandResult {
                     if out.status.success() {
                         std::process::exit(0);
                     }
-                    let err_msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    let err_msg = decode_process_bytes(&out.stderr).trim().to_string();
                     return CommandResult {
                         success: false,
                         output: None,

@@ -1,6 +1,6 @@
 [package]
 name = "ahbi_simple_parttion"
-version = "1.0.4"
+version = "2.0.1"
 description = "AhBi_Simple_Parttion - Windows Disk & Partition Manager"
 authors = ["AhBiYout"]
 license = ""

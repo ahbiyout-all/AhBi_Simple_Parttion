@@ -161,28 +161,49 @@ const WimCaptureModal: React.FC<WimCaptureModalProps> = ({
         $dest = "${dest}"
         $srcVol = Get-Volume -DriveLetter $src[0] -ErrorAction SilentlyContinue
         $destVol = Get-Volume -DriveLetter $dest[0] -ErrorAction SilentlyContinue
-        $vssSvc = (Get-Service vss -ErrorAction SilentlyContinue).Status
-        $swprvSvc = (Get-Service swprv -ErrorAction SilentlyContinue).Status
+        $vssSvc = Get-Service vss -ErrorAction SilentlyContinue
+        $swprvSvc = Get-Service swprv -ErrorAction SilentlyContinue
+        $vssStart = "Missing"
+        $swprvStart = "Missing"
+        if ($vssSvc) {
+          if ($vssSvc.StartType) { $vssStart = "$($vssSvc.StartType)" }
+          else {
+            $wmiVss = Get-CimInstance Win32_Service -Filter "Name='vss'" -ErrorAction SilentlyContinue
+            $vssStart = if ($wmiVss) { "$($wmiVss.StartMode)" } else { "Unknown" }
+          }
+        }
+        if ($swprvSvc) {
+          if ($swprvSvc.StartType) { $swprvStart = "$($swprvSvc.StartType)" }
+          else {
+            $wmiSwprv = Get-CimInstance Win32_Service -Filter "Name='swprv'" -ErrorAction SilentlyContinue
+            $swprvStart = if ($wmiSwprv) { "$($wmiSwprv.StartMode)" } else { "Unknown" }
+          }
+        }
         
         [PSCustomObject]@{
             srcDrive = $src
             destDrive = $dest
             srcFreeGb = if ($srcVol) { [Math]::Round($srcVol.SizeRemaining / 1GB, 1) } else { 0 }
             destFreeGb = if ($destVol) { [Math]::Round($destVol.SizeRemaining / 1GB, 1) } else { 0 }
-            vssStatus = "$vssSvc"
-            swprvStatus = "$swprvSvc"
+            vssStatus = if ($vssSvc) { "$($vssSvc.Status)" } else { "Missing" }
+            swprvStatus = if ($swprvSvc) { "$($swprvSvc.Status)" } else { "Missing" }
+            vssStartType = $vssStart
+            swprvStartType = $swprvStart
         } | ConvertTo-Json
       `.trim();
 
       const res = await systemApi.runPowerShell(probeScript);
       if (res && res.success && res.output) {
-        const data = JSON.parse(res.output);
+        const jsonMatch = res.output.match(/\{[\s\S]*\}/);
+        const data = JSON.parse(jsonMatch ? jsonMatch[0] : res.output);
         const srcFree = data.srcFreeGb || 0;
         const destFree = data.destFreeGb || 0;
         const srcOk = srcFree >= 3.0;
         const destOk = destFree >= 10.0;
-        const vssOk = data.vssStatus !== 'Disabled';
-        const swprvOk = data.swprvStatus !== 'Disabled';
+        const vssStart = String(data.vssStartType || '');
+        const swprvStart = String(data.swprvStartType || '');
+        const vssOk = data.vssStatus !== 'Missing' && vssStart.toLowerCase() !== 'disabled';
+        const swprvOk = data.swprvStatus !== 'Missing' && swprvStart.toLowerCase() !== 'disabled';
         const safe = isIso && srcOk && destOk && vssOk && swprvOk;
 
         setSafety({
@@ -267,11 +288,36 @@ const WimCaptureModal: React.FC<WimCaptureModalProps> = ({
     }
   };
 
-  const handleAutoFixDestination = () => {
-    // Automatically redirect destination to a safe secondary volume (e.g. D:\ or E:\)
-    const currentDestLeaf = imageFile.split('\\').pop() || 'backup.wim';
-    const safeDest = safety.srcDrive.toUpperCase() === 'C:' ? `D:\\${currentDestLeaf}` : `C:\\${currentDestLeaf}`;
-    setImageFile(safeDest);
+  const handleAutoFixDestination = async () => {
+    const currentDestLeaf = imageFile.split(/[\\/]/).pop() || 'backup.wim';
+    const srcDrvUpper = (extractDriveLetter(captureDir) || safety.srcDrive || 'C:').toUpperCase().replace(/:$/, '');
+    let chosenDrive = '';
+
+    try {
+      const probe = await systemApi.runPowerShell(`
+        $vols = Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -in @('Fixed','Removable') -and $_.DriveLetter -ne '${srcDrvUpper}' -and $_.DriveLetter -ne 'X' -and $_.SizeRemaining -gt 0 } | Sort-Object SizeRemaining -Descending
+        if ($vols) { $vols[0].DriveLetter } else { "" }
+      `.trim());
+      if (probe?.success && probe.output) {
+        const letter = probe.output.trim().replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1);
+        if (letter && letter !== srcDrvUpper) {
+          chosenDrive = `${letter}:`;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
+    if (!chosenDrive) {
+      await WinpeDialog.alert(
+        lang === 'KO'
+          ? `원본(${srcDrvUpper}:)과 분리된 저장 가능한 보조 드라이브를 찾지 못했습니다. 외장 드라이브를 연결하거나 대상 경로를 직접 선택하세요.`
+          : `No alternate writable drive found separate from ${srcDrvUpper}:. Connect an external drive or choose a destination manually.`
+      );
+      return;
+    }
+
+    setImageFile(`${chosenDrive}\\${currentDestLeaf}`);
   };
 
   const srcDriveLetter = extractDriveLetter(captureDir);

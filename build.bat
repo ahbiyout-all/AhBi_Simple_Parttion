@@ -24,14 +24,14 @@ set "PATCH_VERSION="
 where node >nul 2>&1
 if %ERRORLEVEL% NEQ 0 goto FALLBACK_VERSION
 
-for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v1.0.4'); } } catch(e) { console.log('v1.0.4'); }"') do set "PATCH_VERSION=%%V"
+for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v2.0.1'); } } catch(e) { console.log('v2.0.1'); }"') do set "PATCH_VERSION=%%V"
 goto VERSION_DETECTED
 
 :FALLBACK_VERSION
-set "PATCH_VERSION=v1.0.4"
+set "PATCH_VERSION=v2.0.1"
 
 :VERSION_DETECTED
-if not defined PATCH_VERSION set "PATCH_VERSION=v1.0.4"
+if not defined PATCH_VERSION set "PATCH_VERSION=v2.0.1"
 
 :: Remove leading 'v' for numeric version string
 set "CLEAN_VERSION=!PATCH_VERSION!"

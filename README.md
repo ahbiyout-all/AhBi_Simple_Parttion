@@ -1,4 +1,4 @@
-# AhBi_Simple_Parttion v1.0.4
+# AhBi_Simple_Parttion v2.0.1
 
 **AhBi_Simple_Parttion**은 Windows 및 PowerShell 없는 최소 WinPE 환경을 위해 설계된 시각적 디스크·파티션 관리, 이미징 및 부팅 복구 전용 PC 애플리케이션입니다.
 
@@ -26,11 +26,11 @@
 
 - **Inno Setup (`AhBi_Simple_Parttion.iss`)**:
   - 기존 실행 프로세스 강제 종료 → 기존 설치 자동 삭제 → 한/영 라이선스 동의 → 설치 → 바탕화면 바로가기 선택 → 방화벽 규칙 자동 등록 → 앱 실행
-  - 무인 설치: `AhBi_Simple_Parttion-Setup-v1.0.4.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+  - 무인 설치: `AhBi_Simple_Parttion-Setup-v2.0.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 - **NSIS (`installer.nsh`)**:
   - 기존 설치 감지 시 삭제/덮어쓰기 선택 안내, 무인 설치(`/S`) 지원
 - **Windows 방화벽 자동 등록**:
-  - `AhBi_Simple_Parttion.exe` 및 `bin\ahbiyout_core.exe`에 대해 기본 이름과 버전 포함 이름(`v1.0.4`) 모두 자동 등록 및 제거 시 삭제
+  - `AhBi_Simple_Parttion.exe` 및 `bin\ahbiyout_core.exe`에 대해 기본 이름과 버전 포함 이름(`v2.0.1`) 모두 자동 등록 및 제거 시 삭제
 
 ## 개발 및 빌드
 

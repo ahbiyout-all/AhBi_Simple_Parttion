@@ -1,3 +1,96 @@
+# 🛠 AhBi_Simple_Parttion v2.0.1 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.0.1 (자아성찰·심층 감사 오류 수정: PowerShell/CMD/DiskPart 스크립트 이스케이프, 4K 비정렬 집계, 드라이브 문자 충돌 방지, 라이트 모드 대비 및 진행 모달 취소 안정화)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 코어 스크립트 엔진 결함 수정 (`src/services/diskOperationsEngine.ts`)
+- **위험도 확인 대상 디스크 정확화**: `analyzePendingRisk()`가 항상 가장 작은 디스크 번호를 선택하던 문제를 수정하여 파괴적 작업(시스템 디스크 우선)의 실제 대상 디스크 번호로 확인 문구(`APPLY DISK N`)를 생성하도록 교정.
+- **자동 백업 안정화**: `buildAutoBackupScript()`에서 PowerShell의 `cmd /c` 이중 따옴표 취약 호출을 직접 `& bcdedit.exe`로 교체, 빈 대상 디스크 목록 폴백(`list disk/volume`) 추가, CMD `%DATE%` 로캘 의존 슬래시 오류를 제거한 안전한 타임스탬프 적용.
+- **4K 정렬 집계 버그 수정**: `auditDiskAlignment()`에서 `offset === 0`일 때 `misalignedCount`가 증가하지 않던 결함 수정 및 dead branch 제거.
+- **MBR2GPT 판별 정합성**: `validateMbr2Gpt()`의 `canConvert` 조건에 `hasOsLike`를 포함해 체크리스트와 변환 버튼 잠금 상태를 일치시킴.
+- **PowerShell `$RECYCLE.BIN` 변수 확장 및 CMD 흐름 버그 수정**: `buildDiskCloneScript()`에서 ``"`$RECYCLE.BIN"``으로 이스케이프, CMD 모드에서 Robocopy 실패(`errorlevel 8`) 시 `bcdboot` 실행을 차단하도록 교정, `chkdsk /scan` 경고 처리 추가.
+- **동적 미사용 드라이브 문자 할당**: `extractUsedDriveLetters()` / `pickFreeDriveLetter()`를 추가해 OS 복제 EFI, 베어메탈 복원, DoD 3-Pass 임시 문자(`Z:` 고정 제거)의 드라이브 충돌을 원천 차단.
+- **DoD 3-Pass · 베어메탈 백업/복원 보강**: 3-Pass 단계별 `$LASTEXITCODE` 실패 중단 및 CMD 3단계 동기화, `cipher.exe` 존재 확인, 백업 경로 끝 역슬래시 정규화(`normalizeWinDir`), 비-재파티션 복원 시 `bcdboot /f` 자동 ESP 탐색 적용.
+
+### 2. UI/UX · 진행 모달 정밀 보정 (`src/components/disk/`, `ImagingProgressModal.tsx`)
+- `PendingChangesDiffModal.tsx`: DiskPart `/s` 주석을 `#` → 유효 문법 `rem`으로 교정, 라이트 모드 AFTER 막대 가독성 수정, 막대 폭을 `flex` 비율로 개선해 오버플로 방지, dead `|| true` 제거.
+- `TechnicianSuiteBar.tsx`: 하드코딩 `(v2.0)`을 동적 `APP_VERSION`으로 교체 및 라이트 모드 버튼 대비 수정.
+- `MbrToGptModal.tsx`, `SecureWipeModal.tsx`: 복사 버튼이 화면에 표시된 `script.ps`와 일치하도록 수정, `MbrToGptModal`에 CMD 한 줄 미리보기 표시, `SecureWipeModal` SSD 기준 소요 시간 표기 보완.
+- `DiskCloneModal.tsx`: 원본 디스크 변경 시 `sourceLetter` 자동 추론, 동일 문자 충돌 차단, `/MIR` 모드 경고 문구 분기.
+- `BareMetalBackupModal.tsx`: 절대 드라이브 경로 정규식 검사, 빈 드라이브 문자 실행 차단, 정제된 `.wim` 파일명 미리보기 연동.
+- `DiskAlignmentModal.tsx`: 디스크 갱신 후 사라진 파티션의 stale 선택 키 자동 해제.
+- `ImagingProgressModal.tsx`: `sawRealPercent` 상태화로 리렌더 보장, `taskkill /T /F /IM` 단어 경계(`\b`) 정규식 매칭으로 오탐 종료 방지, 재오픈 가드(`hasStartedRef`) 초기화 및 8초 취소 폴백 타임아웃 추가.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v2.0.0 (메이저) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.0.0 (WinPE·배포 엔지니어 중심 안전성 강화, 드라이런 비교 미리보기, 실시간 스트리밍 진행기 및 5종 신규 디스크 워크플로 도입)
+- **배포일**: 2026년 12월 27일
+- **구분**: 메이저(MAJOR)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 신규 코어 엔진 및 안전성 게이트 (`src/services/diskOperationsEngine.ts`)
+- **위험도 분석 및 자동 백업**: `analyzePendingRisk()`로 `low`/`medium`/`high`/`critical` 등급 판별, 시스템 디스크 보호, 고위험 작업 텍스트 확인 문구(`APPLY`, `APPLY DISK N`) 강제 및 `buildAutoBackupScript()`(BCD + 파티션 테이블 JSON/DiskPart 스냅샷 자동 백업, WinPE `X:\Windows\Temp` 격리 지원).
+- **5종 신규 엔지니어 스크립트 엔진**: `auditDiskAlignment()`(4K/1MB 오프셋 감사), `validateMbr2Gpt()`/`buildMbr2GptScript()`, `buildDiskCloneScript()`, `buildSecureWipeScript()`, `buildBareMetalBackupScript()`/`buildBareMetalRestoreScript()`.
+
+### 2. 드라이런 비교·스크립트 미리보기 및 모듈화 UI (`src/components/disk/`)
+- `PendingChangesDiffModal.tsx`: 적용 전/후(BEFORE vs AFTER) 디스크 파티션 막대 병렬 비교, 탭별 실시간 스크립트 미리보기(`요약` / `PowerShell` / `DiskPart /s` / `CMD`, 복사 및 파일 저장), 자동 백업 토글, 텍스트 확인 잠금 해제.
+- `TechnicianSuiteBar.tsx`: 디스크 맵 하단에 5종 신규 도구 및 대기 변경 비교 버튼을 통합 배치.
+- `DiskAlignmentModal.tsx`: 파티션별 4K/1MB 정렬 상태 진단 표 및 `align=1024` 최적화 스크립트 안내.
+- `MbrToGptModal.tsx`: 무손실 MBR → GPT 변환(`mbr2gpt`) 사전 체크리스트, `/validate` 드라이런, Live OS(`/allowFullOS`)/WinPE 선택 및 확인 게이트.
+- `DiskCloneModal.tsx`: OS 디스크 복제 및 마이그레이션 마법사(UEFI GPT / Legacy MBR / `/MIR` 미러링, 용량 적합성 계산, 시스템 디스크 대상 잠금).
+- `SecureWipeModal.tsx`: 완전 삭제 및 Zero-Fill 유틸리티(`clean`, `clean all`, 3-Pass, 시스템 디스크 영구 잠금, 예상 소요 시간, `WIPE DISK N` 확인 필수).
+- `BareMetalBackupModal.tsx`: 원클릭 Windows WIM 백업(BCD 포함) 및 베어메탈 복원 마법사(동일 드라이브 백업 충돌 방지).
+
+### 3. 실시간 스트리밍 진행기 및 통합 연동
+- `ImagingProgressModal.tsx`: 실시간 콘솔 로그 스트리밍 뷰어(자동 스크롤 토글, 복사, `.log` 저장), 출력 내 백분율(`(\d+(?:\.\d+)?)%`) 실시간 파싱, `taskkill /T /F /IM` 프로세스 트리 종료 지원.
+- `DiskTab.tsx`, `ModalRenderer.tsx`, `useModalStore.ts`, `App.tsx`, `Header.tsx`: `handleApplyPendingOps()`를 `PENDING_DIFF_PREVIEW` 안전 게이트로 전환, `dragResize` 미리보기 배지 힌트 보강, `Ctrl+K` 전역 검색에 5종 신규 도구 등록.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v1.0.5 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.5 (네이티브 UTF-8/CP949 디코딩, DiskPart 오류 판별, Tauri `save_file` 정합성, 명령 큐 안전성 및 VSS/파티션 생성 모달 결함 일괄 수정)
+- **배포일**: 2026년 12월 27일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 네이티브 C++ 사이드카 · Tauri 런타임 정합성 강화
+- `src/services/ahbiyout-core.cpp`:
+  - `EnsureUtf8FromProcessBytes()`를 추가해 child stdout의 UTF-16LE BOM/UTF-8 BOM/OEM/ACP(CP949) 바이트를 UTF-8로 정규화한 뒤 JSON에 기록하도록 수정했습니다.
+  - `HasDiskpartError()`를 추가(컴파일러 코드페이지 독립 ASCII `\uXXXX` 한글 패턴)해 `diskpart-exec`가 `exitCode == 0`이어도 내부 오류 문구 발생 시 `success: false`로 정확히 반환하도록 교정했습니다.
+- `src-tauri/src/lib.rs`:
+  - 외부 크레이트 추가 없이 Windows `kernel32` `MultiByteToWideChar`(`GetOEMCP`/`GetACP`) 기반 `decode_process_bytes()`를 구현해 `run_powershell`, `run_cmd`, `run_cpp_sidecar`, `restart_as_admin` 출력의 한글 깨짐을 해결했습니다.
+  - `save_file`이 TS 계약(`path`)과 호환되는 `SaveFileResult`를 반환하고, WinPE 환경에서 `X:\Windows\Temp\AhBi_Simple_Parttion\Logs`를 기본 저장 경로로 사용하며, 파일명 경로 순회(`..\`) 및 불법 문자를 제거하도록 보강했습니다.
+
+### 2. 명령 실행 큐 · VSS · 모달 오류 수정
+- `src/services/systemApi.ts`:
+  - `runPowerShell`의 비멱등(파괴적) 디스크 명령에 대한 `.catch` 무조건 자동 재시도를 제거했습니다.
+  - 일반 명령 JS 안전 타임아웃을 `25s` → `190s`로 정렬해 네이티브 타임아웃(`120~180s`)이 먼저 자식 프로세스를 종료한 뒤 큐가 해제되도록 개선했습니다.
+- `src/components/modals/disk/WimCaptureModal.tsx`:
+  - `VSS`/`SWPRV` 서비스 비활성 판별을 `.Status !== 'Disabled'`에서 `.StartType`(및 `Win32_Service.StartMode` 폴백) + 누락 여부 검사로 수정했습니다.
+  - `handleAutoFixDestination()`이 `D:\` 고정 하드코딩 대신 실제 쓰기 가능한 보조 드라이브를 탐색하도록 개선하고, 대체 드라이브가 없을 때 사용자 경고를 표시합니다.
+- `src/components/modals/disk/CreatePartitionModal.tsx`, `src/components/modals/ModalRenderer.tsx`:
+  - 폴백 `{ size: 'MAX', type: 'Primary' }`를 `{ size: '', type: 'primary' }`로 정렬하고 초기값 정규화 및 `parseInt` 가드를 추가해 `NaN GB`, 슬라이더 오류, MBR 활성 체크박스 숨김 결함을 수정했습니다.
+- `src/tabs/DiskTab.tsx`:
+  - `restoreFiles`에서 원본 미존재 및 `robocopy >= 8` 실패 시 `exit 1`로 실제 실패를 반환하도록 수정하고, 고정 로그 경로를 WinPE RAM 임시/`%TEMP%` 기반으로 변경했습니다.
+  - `fetchVssDiagnostics`에서 `Win32_Service.StartMode`의 `'Auto'` 값을 UI 타입 `'Automatic'`으로 정규화했습니다.
+- `src/components/modals/disk/VSSStatusMonitor.tsx`:
+  - 개별 `resize-storage` 복구가 `(target, target)` 대신 `report.storages`의 실제 `OnVolume`을 전달하도록 수정했습니다.
+- `src/components/modals/disk/VssManagerModal.tsx`:
+  - 단독 폴백 PowerShell 핸들러에 `$LASTEXITCODE` 검증을 추가하고, `defaultFetchShadowCopies`/`defaultFetchShadowStorage`에 안전한 JSON 구간 추출을 적용했습니다.
+- `src/hooks/useSystem.ts`: `createRestorePoint`의 `useCallback` 의존성 배열에 `hasPowerShell`을 추가했습니다.
+- `src/components/modals/disk/WimExportModal.tsx`: 확장자 동기화 `useEffect`를 함수형 `setOptions`로 전환해 stale closure를 제거했습니다.
+- `src/components/modals/disk/ResizePartitionModal.tsx`: 슬라이더 `parseInt`에 기수 `10`과 `|| 0` 폴백을 추가했습니다.
+
+---
+
 # 🛠 AhBi_Simple_Parttion v1.0.4 (패치) 노트 (Patch Notes)
 
 ## 📅 패치 개요

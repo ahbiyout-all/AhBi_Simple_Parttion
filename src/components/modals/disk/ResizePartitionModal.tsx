@@ -163,7 +163,7 @@ const ResizePartitionModal: React.FC<ResizePartitionModalProps> = ({
             min="0" 
             max={params.action === 'shrink' ? params.maxShrinkMB : params.maxExtendMB} 
             value={params.sizeMB}
-            onChange={(e) => setParams({...params, sizeMB: parseInt(e.target.value)})}
+            onChange={(e) => setParams({...params, sizeMB: parseInt(e.target.value, 10) || 0})}
             className="w-full accent-indigo-500 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
           />
           

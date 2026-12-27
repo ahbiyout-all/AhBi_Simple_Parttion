@@ -278,7 +278,9 @@ const VSSStatusMonitor: React.FC<VSSStatusMonitorProps> = ({
         }
       } else if (blockage.actionType === 'resize-storage') {
         const target = blockage.targetVolume || defaultDrive;
-        const res = await resizeStorageToUnbounded(target, target);
+        const matched = report?.storages.find((s) => s.ForVolume.toUpperCase() === target.toUpperCase());
+        const onVol = matched?.OnVolume || target;
+        const res = await resizeStorageToUnbounded(matched?.ForVolume || target, onVol);
         if (res.success) {
           addLog(lang === 'KO' ? `${target} 볼륨의 섀도 스토리지 한도가 무제한(Unbounded)으로 증설되었습니다.` : `Storage for ${target} resized to unbounded.`);
         } else {

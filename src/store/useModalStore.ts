@@ -19,7 +19,13 @@ export type ModalType =
   | 'IMAGING_PROGRESS'
   | 'DISK_SMART_DIAGNOSTIC'
   | 'VSS_MANAGER'
-  | 'VSS_STATUS_MONITOR';
+  | 'VSS_STATUS_MONITOR'
+  | 'PENDING_DIFF_PREVIEW'
+  | 'DISK_MBR2GPT'
+  | 'DISK_ALIGNMENT'
+  | 'DISK_CLONE'
+  | 'DISK_SECURE_WIPE'
+  | 'BAREMETAL_BACKUP';
 
 interface ModalState {
   activeModal: ModalType | null;

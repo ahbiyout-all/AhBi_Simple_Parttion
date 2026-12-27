@@ -543,6 +543,12 @@ const getModalTitle = (type: string, lang: Language): string => {
       case 'DISK_FORMAT': return '파티션 포맷';
       case 'DISK_DELETE': return '파티션 삭제';
       case 'DISK_SMART_DIAGNOSTIC': return '물리 디스크 SMART 정밀 진단';
+      case 'PENDING_DIFF_PREVIEW': return '변경 사항 비교 및 드라이런 미리보기';
+      case 'DISK_MBR2GPT': return '무손실 MBR → GPT 변환 (MBR2GPT)';
+      case 'DISK_ALIGNMENT': return '파티션 4K 정렬 점검 및 최적화';
+      case 'DISK_CLONE': return 'OS 디스크 복제 및 마이그레이션';
+      case 'DISK_SECURE_WIPE': return '디스크 완전 삭제 (Zero-Fill)';
+      case 'BAREMETAL_BACKUP': return '원클릭 백업 및 베어메탈 복원';
       default: return type;
     }
   } else {
@@ -566,6 +572,12 @@ const getModalTitle = (type: string, lang: Language): string => {
       case 'DISK_FORMAT': return 'Format Partition';
       case 'DISK_DELETE': return 'Delete Partition';
       case 'DISK_SMART_DIAGNOSTIC': return 'Disk SMART Diagnostics';
+      case 'PENDING_DIFF_PREVIEW': return 'Pending Changes Diff & Dry-Run';
+      case 'DISK_MBR2GPT': return 'MBR → GPT Conversion (MBR2GPT)';
+      case 'DISK_ALIGNMENT': return '4K Partition Alignment Audit';
+      case 'DISK_CLONE': return 'OS Disk Clone & Migration';
+      case 'DISK_SECURE_WIPE': return 'Secure Disk Wipe (Zero-Fill)';
+      case 'BAREMETAL_BACKUP': return 'One-Click Bare-Metal Backup/Restore';
       default: return type;
     }
   }

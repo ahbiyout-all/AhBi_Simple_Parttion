@@ -14,7 +14,7 @@ interface CreatePartitionModalProps {
 
 const DEFAULT_CREATE_PARAMS = {
   disk: 0,
-  size: 'MAX',
+  size: '',
   type: 'primary'
 };
 
@@ -26,8 +26,23 @@ const CreatePartitionModal: React.FC<CreatePartitionModalProps> = ({
   isExecuting,
   initialParams
 }) => {
-  const [params, setParams] = React.useState({ ...(initialParams || DEFAULT_CREATE_PARAMS), markActive: false });
+  const normalizedInitial = React.useMemo(() => {
+    const raw = initialParams || DEFAULT_CREATE_PARAMS;
+    const rawSize = String(raw.size ?? '').trim();
+    const cleanSize = rawSize.toUpperCase() === 'MAX' ? '' : rawSize;
+    const cleanType = String(raw.type || 'primary').trim().toLowerCase() || 'primary';
+    return {
+      disk: typeof raw.disk === 'number' && !isNaN(raw.disk) ? raw.disk : 0,
+      size: cleanSize,
+      type: cleanType,
+      markActive: false
+    };
+  }, [initialParams]);
+  const [params, setParams] = React.useState(normalizedInitial);
   const t = I18N[lang];
+
+  const parsedSizeMB = parseInt(params.size, 10);
+  const hasValidSize = !isNaN(parsedSizeMB) && parsedSizeMB > 0;
 
   const selectedDisk = (disks || []).find(d => d.Number === (params?.disk ?? 0));
   const isMBR = selectedDisk?.PartitionStyle === 'MBR';
@@ -59,7 +74,7 @@ const CreatePartitionModal: React.FC<CreatePartitionModalProps> = ({
           <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{t.disk.selectDisk}</label>
           <select 
             value={params.disk}
-            onChange={(e) => setParams({...params, disk: parseInt(e.target.value)})}
+            onChange={(e) => setParams({...params, disk: parseInt(e.target.value, 10) || 0})}
             className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2.5 text-[11px] text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all cursor-pointer font-bold"
           >
             {disks.map(d => (
@@ -160,7 +175,7 @@ const CreatePartitionModal: React.FC<CreatePartitionModalProps> = ({
               {t.disk.enterSize} ({lang === 'KO' ? '비워둠 = 최대 크기' : 'Empty = Maximum Size'})
             </label>
             <span className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-              {lang === 'KO' ? '지정 크기' : 'Allocated'}: {params.size ? `${(parseInt(params.size) / 1024).toFixed(1)} GB` : `${unallocatedGB} GB (MAX)`}
+              {lang === 'KO' ? '지정 크기' : 'Allocated'}: {hasValidSize ? `${(parsedSizeMB / 1024).toFixed(1)} GB` : `${unallocatedGB} GB (MAX)`}
             </span>
           </div>
           
@@ -192,7 +207,7 @@ const CreatePartitionModal: React.FC<CreatePartitionModalProps> = ({
                 min="100" 
                 max={unallocatedMB} 
                 step="50"
-                value={params.size ? parseInt(params.size) : unallocatedMB}
+                value={hasValidSize ? Math.min(Math.max(100, parsedSizeMB), unallocatedMB) : unallocatedMB}
                 onChange={(e) => setParams({...params, size: e.target.value})}
                 className="w-full accent-emerald-500 cursor-pointer h-1 bg-slate-800 rounded-lg appearance-none"
               />

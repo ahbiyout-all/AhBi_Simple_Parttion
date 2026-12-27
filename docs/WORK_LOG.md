@@ -1,8 +1,37 @@
 # 🛠 AhBi_Simple_Parttion 작업 로그 (Work Log)
 
-- **최신 버전**: `v1.0.4`
+- **최신 버전**: `v2.0.1`
 - **최종 업데이트**: 2026-12-27
 - **개발자**: AhBiYout ((주)청운정보시스템)
+
+---
+
+## 2026-12-27 — v2.0.1 자아성찰·심층 감사 오류 수정 및 버전/문서 동기화 로그
+
+- `src/services/diskOperationsEngine.ts`: `primaryDisk` 파괴적/시스템 디스크 우선 선정, `buildAutoBackupScript` 직접 `bcdedit.exe` 호출 및 로캘 안전 CMD 타임스탬프, `auditDiskAlignment` `offset === 0` 집계 누락 수정, `validateMbr2Gpt` `hasOsLike` 반영, ``"`$RECYCLE.BIN"`` 이스케이프·CMD `errorlevel 8` 차단, `extractUsedDriveLetters`/`pickFreeDriveLetter`/`normalizeWinDir`/`sanitizeBackupName` 도입, DoD 3-Pass 단계별 종료 코드 검증 및 비-재파티션 `bcdboot` 교정.
+- `src/components/disk/*.tsx`: `PendingChangesDiffModal`(`rem` 주석·라이트 모드 대비·`flex` 막대), `TechnicianSuiteBar`(동적 `APP_VERSION`·대비), `MbrToGptModal`/`SecureWipeModal`(복사 대상 일치), `DiskCloneModal`(`sourceLetter` 자동 추론·동일 문자 차단), `BareMetalBackupModal`(절대 경로 검증), `DiskAlignmentModal`(stale 선택 해제).
+- `src/components/modals/disk/ImagingProgressModal.tsx`: `sawRealPercent` 상태화, `taskkill` 단어 경계 정규식, `hasStartedRef` 초기화, 8초 취소 폴백 추가.
+- `scripts/sync_version.js 2.0.1` 실행 및 `docs/` 문서 최신화 완료.
+
+---
+
+## 2026-12-27 — v2.0.0 메이저 리팩터링(드라이런 비교·실시간 스트리밍·WinPE 5종 도구) 로그
+
+- `src/services/diskOperationsEngine.ts`: 위험도 분석기(`analyzePendingRisk`), BCD/파티션 자동 백업(`buildAutoBackupScript`), 4K/1MB 정렬 감사기, MBR2GPT 사전 검증/스크립트, OS 복제, Zero-Fill 완전 삭제, 베어메탈 백업/복원 엔진 신규 구축.
+- `src/components/disk/`: `PendingChangesDiffModal.tsx`, `TechnicianSuiteBar.tsx`, `DiskAlignmentModal.tsx`, `MbrToGptModal.tsx`, `DiskCloneModal.tsx`, `SecureWipeModal.tsx`, `BareMetalBackupModal.tsx` 7개 모듈 분리 추가.
+- `src/components/modals/disk/ImagingProgressModal.tsx`: 실시간 콘솔 로그 스트리밍, 백분율 정규식 파서, 로그 복사/저장, `taskkill /T /F /IM` 프로세스 트리 중단 업그레이드.
+- `DiskTab.tsx`, `ModalRenderer.tsx`, `useModalStore.ts`, `App.tsx`, `Header.tsx`: `handleApplyPendingOps()` → `PENDING_DIFF_PREVIEW` 게이트 연결, `dragResize` 힌트 보강, 전역 검색(`Ctrl+K`) 및 독 타이틀 연동.
+- `scripts/sync_version.js 2.0.0` 실행 및 `docs/` 문서 동기화 완료.
+
+---
+
+## 2026-12-27 — v1.0.5 네이티브 디코딩·DiskPart 오류 판별·명령 큐·VSS/모달 결함 수정 로그
+
+- `src/services/ahbiyout-core.cpp`: `EnsureUtf8FromProcessBytes()`(UTF-16LE/UTF-8 BOM/OEM/ACP → UTF-8) 및 `HasDiskpartError()`(ASCII `\uXXXX` 한글 패턴 포함) 추가, `diskpart-exec` 내부 실패 오판 교정, `<cstring>` 명시 추가.
+- `src-tauri/src/lib.rs`: `kernel32` `MultiByteToWideChar` 기반 `decode_process_bytes()` 도입(외부 크레이트 무추가), `SaveFileResult`(`path` 필드 반환), WinPE `X:\Windows\Temp` 기본 경로 및 `sanitize_filename()` 경로 순회 차단 적용.
+- `src/services/systemApi.ts`: `runPowerShell` `.catch` 자동 재시도 제거 및 JS 안전 타임아웃(`190s`/`3660s`)을 네이티브 프로세스 종료 타임아웃 상위로 정렬.
+- `WimCaptureModal.tsx`, `CreatePartitionModal.tsx`, `ModalRenderer.tsx`, `WimExportModal.tsx`, `ResizePartitionModal.tsx`, `VSSStatusMonitor.tsx`, `VssManagerModal.tsx`, `DiskTab.tsx`, `useSystem.ts`: VSS `StartType` 검사 및 보조 드라이브 탐색, `CreatePartitionModal` `NaN`/`Primary` 수정, `restoreFiles` `exit 1`·동적 로그 경로, `StartMode` `'Auto'` → `'Automatic'` 정규화, 우회 저장소 `OnVolume` 전달, VSS 폴백 `$LASTEXITCODE`·JSON 추출, `hasPowerShell` deps 및 stale closure 수정.
+- `scripts/sync_version.js 1.0.5` 실행 및 `docs/` 문서 최신화 완료.
 
 ---
 

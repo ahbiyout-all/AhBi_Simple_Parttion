@@ -182,7 +182,7 @@ export const useSystem = (lang: 'KO' | 'EN') => {
       addLog(userFriendlyError, 'error');
     }
     return false;
-  }, [lang, addLog]);
+  }, [lang, addLog, hasPowerShell]);
 
   const checkPowerShell = useCallback(async () => {
     const { bootstrapSystemEnv } = await import('@/services/systemBootstrapper');

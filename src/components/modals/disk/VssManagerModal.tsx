@@ -61,7 +61,9 @@ const defaultFetchShadowCopies = async (): Promise<ShadowCopy[]> => {
       if ($shadows) { $shadows | ConvertTo-Json } else { "[]" }
     `);
     if (res && res.success && res.output) {
-      const parsed = JSON.parse(res.output);
+      const jsonMatch = res.output.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+      if (!jsonMatch) return [];
+      const parsed = JSON.parse(jsonMatch[0]);
       return Array.isArray(parsed) ? parsed : [parsed];
     }
   } catch (e) {
@@ -106,7 +108,9 @@ const defaultFetchShadowStorage = async (): Promise<ShadowStorage[]> => {
       if ($storage.Count -gt 0) { ConvertTo-Json -InputObject @($storage) } else { "[]" }
     `);
     if (res && res.success && res.output) {
-      const parsed = JSON.parse(res.output);
+      const jsonMatch = res.output.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+      if (!jsonMatch) return [];
+      const parsed = JSON.parse(jsonMatch[0]);
       return Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
     }
   } catch (e) {
@@ -155,8 +159,8 @@ const VssManagerModal: React.FC<VssManagerModalProps> = ({
     if (systemApi?.runPowerShell) {
       const letter = String(drive || '').replace(/[^A-Za-z]/g, '').slice(0, 1).toUpperCase();
       if (!letter) return { success: false, error: lang === 'KO' ? '유효하지 않은 드라이브 문자입니다.' : 'Invalid drive letter.' };
-      const r = await systemApi.runPowerShell(`vssadmin create shadow /for=${letter}:`);
-      return { success: !!r?.success, error: r?.error };
+      const r = await systemApi.runPowerShell(`vssadmin create shadow /for=${letter}:; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`);
+      return { success: !!r?.success, error: r?.error || (!r?.success ? r?.output : undefined) };
     }
     return missingHandlerError('createShadowCopy');
   });
@@ -166,15 +170,15 @@ const VssManagerModal: React.FC<VssManagerModalProps> = ({
       if (!/^\{[0-9A-Fa-f-]+\}$/.test(trimmedId)) {
         return { success: false, error: lang === 'KO' ? '유효하지 않은 섀도우 복사본 ID 형식입니다.' : 'Invalid shadow copy ID format.' };
       }
-      const r = await systemApi.runPowerShell(`vssadmin delete shadows /shadow="${trimmedId}" /quiet`);
-      return { success: !!r?.success, error: r?.error };
+      const r = await systemApi.runPowerShell(`vssadmin delete shadows /shadow="${trimmedId}" /quiet; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`);
+      return { success: !!r?.success, error: r?.error || (!r?.success ? r?.output : undefined) };
     }
     return missingHandlerError('deleteShadowCopy');
   });
   const deleteAllShadowCopies = propDeleteAllShadowCopies || (async (): Promise<{ success: boolean; error?: string }> => {
     if (systemApi?.runPowerShell) {
-      const r = await systemApi.runPowerShell(`vssadmin delete shadows /all /quiet`);
-      return { success: !!r?.success, error: r?.error };
+      const r = await systemApi.runPowerShell(`vssadmin delete shadows /all /quiet; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`);
+      return { success: !!r?.success, error: r?.error || (!r?.success ? r?.output : undefined) };
     }
     return missingHandlerError('deleteAllShadowCopies');
   });
@@ -189,10 +193,10 @@ const VssManagerModal: React.FC<VssManagerModalProps> = ({
     }
     return { success: false };
   });
-  const restartVSS = propRestartVSS || (async (): Promise<{ success: boolean }> => {
+  const restartVSS = propRestartVSS || (async (): Promise<{ success: boolean; error?: string }> => {
     if (systemApi?.runPowerShell) {
-      const r = await systemApi.runPowerShell(`net stop vss 2>$null | Out-Null; net start vss`);
-      return { success: !!r?.success };
+      const r = await systemApi.runPowerShell(`net stop vss 2>$null | Out-Null; net start vss; if ($LASTEXITCODE -ne 0 -and (Get-Service vss -ErrorAction SilentlyContinue).Status -ne 'Running') { exit $LASTEXITCODE }`);
+      return { success: !!r?.success, error: r?.error || (!r?.success ? r?.output : undefined) };
     }
     return { success: false };
   });

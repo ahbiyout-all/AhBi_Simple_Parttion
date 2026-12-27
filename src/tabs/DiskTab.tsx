@@ -9,6 +9,8 @@ import ActionCard from '@/components/ActionCard';
 import DiskDiagnosticSummary from '@/components/disk/DiskDiagnosticSummary';
 import PendingOperationsBar from '@/components/disk/PendingOperationsBar';
 import PartitionContextToolbar, { type PartitionSelection } from '@/components/disk/PartitionContextToolbar';
+import TechnicianSuiteBar from '@/components/disk/TechnicianSuiteBar';
+import { analyzePendingRisk, buildAutoBackupScript } from '@/services/diskOperationsEngine';
 import {
   applyPendingOpsToDisks,
   buildCombinedScript,
@@ -625,25 +627,20 @@ const DiskTab: React.FC<DiskTabProps> = ({
     }, delayMs);
   };
 
-  const handleApplyPendingOps = async () => {
+  const commitPendingOpsDirect = async (autoBackup: boolean) => {
     if (pendingOps.length === 0) return;
-    const summaryText = pendingOps
-      .map((op, i) => {
-        const d = describePendingOp(op, lang);
-        return `${i + 1}. ${d.title} (${d.detail})`;
-      })
-      .join('\n');
-
-    const confirmed = await customConfirm(
-      lang === 'KO'
-        ? `대기 중인 ${pendingOps.length}건의 파티션 변경 작업을 적용하시겠습니까?\n\n${summaryText}`
-        : `Apply ${pendingOps.length} staged partition operations?\n\n${summaryText}`
-    );
-    if (!confirmed) return;
 
     setIsProcessing(true);
     try {
       if (dataSource === 'Mock') {
+        if (autoBackup) {
+          addLog(
+            lang === 'KO'
+              ? '[SANDBOX] 적용 전 BCD 및 파티션 테이블 스냅샷 백업 시뮬레이션 완료.'
+              : '[SANDBOX] Simulated pre-apply BCD & partition table snapshot backup.',
+            'info'
+          );
+        }
         const updated = diskService.commitMockOperations(pendingOps);
         setDisks(updated.disks);
         setPendingOps([]);
@@ -656,8 +653,10 @@ const DiskTab: React.FC<DiskTabProps> = ({
           'success'
         );
       } else {
+        const risk = analyzePendingRisk(disks, pendingOps);
         const script = buildCombinedScript(pendingOps, disks);
-        const hasRisk = pendingOps.some((o) => describePendingOp(o, lang).risk === 'high');
+        const backupScript = autoBackup ? buildAutoBackupScript(risk.affectedDisks) : null;
+        const hasRisk = risk.tier === 'high' || risk.tier === 'critical';
         const psAvailable = useAppStore.getState().hasPowerShellEnv !== false && Boolean(hasPowerShell) && !isPowerShellBroken;
 
         // PowerShell 없는 최소 WinPE 또는 Native/DiskPart 모드: 램디스크 임시 파일 기반 diskpart /s 순차 실행
@@ -665,6 +664,16 @@ const DiskTab: React.FC<DiskTabProps> = ({
           typeof window !== 'undefined' &&
           (Boolean(window.electron?.runDiskpartScript) || (window as any).__TAURI_INTERNALS__ !== undefined);
         if (!psAvailable && canRunDiskpartDirect) {
+          if (backupScript) {
+            await systemApi.runCmd(backupScript.cmd);
+            addLog(
+              lang === 'KO'
+                ? '[BACKUP] 적용 전 BCD 및 파티션 목록 스냅샷을 저장했습니다.'
+                : '[BACKUP] Pre-apply BCD & partition snapshot saved.',
+              'info'
+            );
+          }
+
           let allOk = true;
           for (let i = 0; i < pendingOps.length; i++) {
             const op = pendingOps[i];
@@ -718,8 +727,15 @@ const DiskTab: React.FC<DiskTabProps> = ({
             fetchDiskData();
           }
         } else {
+          const finalPs = backupScript
+            ? `${backupScript.ps}\n\n${script.ps}`
+            : script.ps;
+          const finalCmd = backupScript
+            ? `${backupScript.cmd} && ${script.cmd}`
+            : script.cmd;
+
           const launched = await runExternal(
-            { ps: script.ps, cmd: script.cmd },
+            { ps: finalPs, cmd: finalCmd },
             'APPLY_PENDING_PARTITIONS',
             false,
             hasRisk
@@ -737,6 +753,19 @@ const DiskTab: React.FC<DiskTabProps> = ({
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleApplyPendingOps = () => {
+    if (pendingOps.length === 0) return;
+    openModal('PENDING_DIFF_PREVIEW', {
+      isLight,
+      isMock: dataSource === 'Mock',
+      disks,
+      pendingOps,
+      onConfirmApply: ({ autoBackup }: { autoBackup: boolean }) => {
+        void commitPendingOpsDirect(autoBackup);
+      }
+    });
   };
 
   const handleResetSandbox = async () => {
@@ -3183,21 +3212,28 @@ try {
           
           if (-not (Test-Path $src)) {
               Write-Error "Source snapshot path does not exist!"
-              return
+              exit 1
           }
           
           if (-not (Test-Path $dst)) {
               New-Item -ItemType Directory -Path $dst -Force | Out-Null
           }
+
+          $logDir = if (Test-Path "X:\\Windows\\Temp") { "X:\\Windows\\Temp\\AhBi_Simple_Parttion" } else { Join-Path $env:TEMP "AhBi_Simple_Parttion" }
+          if (-not (Test-Path $logDir)) {
+              New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+          }
+          $logFile = Join-Path $logDir "vss_restore_log.txt"
           
           # Run Robocopy for high-performance backup copy
-          robocopy "$src" "$dst" /E /COPY:DAT /DCOPY:T /R:3 /W:5 /MT:16 /TEE /LOG:"C:\\AhBi_Simple_Parttion\\vss_restore_log.txt"
+          robocopy "$src" "$dst" /E /COPY:DAT /DCOPY:T /R:3 /W:5 /MT:16 /TEE /LOG:"$logFile"
           
           if ($LASTEXITCODE -lt 8) {
               $global:LASTEXITCODE = 0
               Write-Host "SUCCESS: Directory restored successfully!"
           } else {
               Write-Error "Robocopy warning/error during restoring. Code: $LASTEXITCODE"
+              exit 1
           }
         `.trim();
         const cmd = { ps: psScript, cmd: `robocopy "${srcDir.replace(/"/g, '')}" "${destDir.replace(/"/g, '')}" /E /COPY:DAT /R:3 /W:5` };
@@ -3219,7 +3255,7 @@ try {
               $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
               if ($svc) {
                 $wmiSvc = Get-CimInstance Win32_Service -Filter "Name='$svcName'" -ErrorAction SilentlyContinue
-                $startType = if ($wmiSvc) { $wmiSvc.StartMode } else { "Unknown" }
+                $startType = if ($wmiSvc) { if ($wmiSvc.StartMode -eq "Auto") { "Automatic" } else { "$($wmiSvc.StartMode)" } } else { "Unknown" }
                 $services += [PSCustomObject]@{
                   name = $svcName
                   displayName = $svc.DisplayName
@@ -3498,7 +3534,13 @@ try {
     vhd_create: () => handleCreateVhd(),
     iso_manager: () => handleOpenIsoManager(),
     vss_manager: () => handleOpenVssManager(),
-    vss_status_monitor: () => handleOpenVssStatusMonitor()
+    vss_status_monitor: () => handleOpenVssStatusMonitor(),
+    pending_diff: () => handleApplyPendingOps(),
+    disk_mbr2gpt: () => openModal('DISK_MBR2GPT', { isLight, disks, onRefresh: () => fetchDiskData() }),
+    disk_alignment: () => openModal('DISK_ALIGNMENT', { isLight, disks }),
+    disk_clone: () => openModal('DISK_CLONE', { isLight, disks, onRefresh: () => fetchDiskData() }),
+    disk_secure_wipe: () => openModal('DISK_SECURE_WIPE', { isLight, disks, onRefresh: () => fetchDiskData() }),
+    baremetal_backup: () => openModal('BAREMETAL_BACKUP', { isLight, disks, onRefresh: () => fetchDiskData() })
   };
 
   useEffect(() => {
@@ -4235,6 +4277,9 @@ try {
                                   {(displayedSizeBytes / 1024 ** 3).toFixed(1)} GB
                                   {dragResize!.deltaBytes !== 0 &&
                                     ` (${dragResize!.deltaBytes > 0 ? '+' : ''}${(dragResize!.deltaBytes / 1024 ** 3).toFixed(1)} GB)`}
+                                  <span className="ml-1.5 opacity-80 font-sans font-bold">
+                                    {lang === 'KO' ? '· 놓으면 대기 등록' : '· Release to stage'}
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -4416,6 +4461,20 @@ try {
             setRedoOps([]);
           }}
           onApplyAll={handleApplyPendingOps}
+        />
+
+        {/* v2.0.0 WinPE & Deployment Technician Suite Bar */}
+        <TechnicianSuiteBar
+          lang={lang}
+          isLight={isLight}
+          pendingCount={pendingOps.length}
+          pendingRiskTier={pendingOps.length > 0 ? analyzePendingRisk(disks, pendingOps).tier : undefined}
+          onOpenDiffPreview={handleApplyPendingOps}
+          onOpenMbr2Gpt={() => openModal('DISK_MBR2GPT', { isLight, disks, onRefresh: () => fetchDiskData() })}
+          onOpenAlignment={() => openModal('DISK_ALIGNMENT', { isLight, disks })}
+          onOpenClone={() => openModal('DISK_CLONE', { isLight, disks, onRefresh: () => fetchDiskData() })}
+          onOpenSecureWipe={() => openModal('DISK_SECURE_WIPE', { isLight, disks, onRefresh: () => fetchDiskData() })}
+          onOpenBareMetalBackup={() => openModal('BAREMETAL_BACKUP', { isLight, disks, onRefresh: () => fetchDiskData() })}
         />
 
         {/* Single Unified Contextual Selection Toolbar */}
