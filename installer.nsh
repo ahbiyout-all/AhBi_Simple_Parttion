@@ -101,7 +101,7 @@ check_done:
   Delete "$INSTDIR\PATCH_NOTES.md"
   Delete "$INSTDIR\WORK_LOG.md"
 
-  ; 2. Ensure native C++ core binary sits inside bin\
+  ; 2. Ensure native C++ core binary sits inside the bin folder
   DetailPrint "[2/4] Linking Native C++ Core Sidecar..."
   CreateDirectory "$INSTDIR\bin"
   IfFileExists "$INSTDIR\${AHBI_CORE_EXE}" 0 core_ready
