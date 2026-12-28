@@ -133,40 +133,114 @@ jobs:
             throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
           }
 
-      - name: Stage Installer-Only Release Assets
+      - name: Setup Rust Toolchain (for Lightweight Tauri Build)
+        if: steps.check_tag.outputs.should_release == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust Build Artifacts
+        if: steps.check_tag.outputs.should_release == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build Lightweight Tauri Edition (Small EXE & Lite Setup)
+        if: steps.check_tag.outputs.should_release == 'true'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri\bin" | Out-Null
+          if (Test-Path "bin\ahbiyout_core.exe") {
+            Copy-Item "bin\ahbiyout_core.exe" "src-tauri\bin\ahbiyout_core.exe" -Force
+          }
+          npx tauri build --bundles nsis
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Tauri NSIS bundle failed (exit $LASTEXITCODE) -> retrying standalone binary only (--no-bundle)..."
+            npx tauri build --no-bundle
+            if ($LASTEXITCODE -ne 0) {
+              throw "Tauri standalone build failed with exit code $LASTEXITCODE"
+            }
+          }
+
+      - name: Stage Release Assets (Large Full + Small Lite)
         if: steps.check_tag.outputs.should_release == 'true'
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "${{ steps.sync_ver.outputs.VERSION_TAG }}") {
-            throw "Git tag (${{ github.ref_name }}) does not match package.json version (${{ steps.sync_ver.outputs.VERSION_TAG }})"
+          $verTag = "${{ steps.sync_ver.outputs.VERSION_TAG }}"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne $verTag) {
+            throw "Git tag (${{ github.ref_name }}) does not match package.json version ($verTag)"
           }
           New-Item -ItemType Directory -Force -Path "release\publish" | Out-Null
+          Remove-Item "release\publish\*" -Force -ErrorAction SilentlyContinue
+
+          # 1. Large Full Installers (Electron runtime — full offline/WinPE support)
           $innoFiles = @(Get-ChildItem -Path "Output" -Filter "AhBi_Simple_Parttion-Setup-*.exe" -File -ErrorAction SilentlyContinue)
           $nsisFiles = @(Get-ChildItem -Path "release" -Filter "AhBi_Simple_Parttion-NSIS-Setup-*.exe" -File -ErrorAction SilentlyContinue)
           if ($innoFiles.Count -eq 0) { throw "Missing Inno Setup installer under Output/" }
           if ($nsisFiles.Count -eq 0) { throw "Missing NSIS installer under release/" }
           $innoFiles | Copy-Item -Destination "release\publish\" -Force
           $nsisFiles | Copy-Item -Destination "release\publish\" -Force
-          Write-Host "Staged installer assets:"
-          Get-ChildItem -Path "release\publish" | Format-Table Name, Length
+
+          # 2. Small Lightweight Tauri Single EXE (~3-6 MB)
+          $tauriExeCandidates = @(
+            "src-tauri\target\release\ahbi_simple_parttion.exe",
+            "src-tauri\target\release\AhBi_Simple_Parttion.exe"
+          )
+          $tauriExe = $tauriExeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($tauriExe) {
+            Copy-Item $tauriExe "release\publish\AhBi_Simple_Parttion-Lite-$verTag.exe" -Force
+          } else {
+            Write-Host "::warning::Lightweight Tauri EXE not found (skipping Lite EXE)."
+          }
+
+          # 3. Small Lightweight Tauri NSIS Setup (~2-4 MB)
+          $tauriSetup = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($tauriSetup) {
+            Copy-Item $tauriSetup.FullName "release\publish\AhBi_Simple_Parttion-Lite-Setup-$verTag.exe" -Force
+          } else {
+            Write-Host "::warning::Lightweight Tauri NSIS installer not found (skipping Lite Setup)."
+          }
+
+          # 4. Small Standalone Native C++ Engine CLI (~0.5-1 MB)
+          if (Test-Path "bin\ahbiyout_core.exe") {
+            Copy-Item "bin\ahbiyout_core.exe" "release\publish\ahbiyout_core-$verTag.exe" -Force
+          }
+
+          Write-Host "Staged release assets (Large Full + Small Lite):"
+          Get-ChildItem -Path "release\publish" |
+            Select-Object Name, @{Name='SizeMB';Expression={[math]::Round($_.Length / 1MB, 2)}} |
+            Format-Table -AutoSize
 
       - name: Extract Patch Notes for Release Body
         if: steps.check_tag.outputs.should_release == 'true'
         shell: bash
         run: |
-          node -e "
+          VER_TAG="${{ steps.sync_ver.outputs.VERSION_TAG }}" node -e "
             const fs = require('fs');
+            const verTag = process.env.VER_TAG || process.env.GITHUB_REF_NAME || '';
+            const guide = [
+              '## 📦 다운로드 안내 (대용량 Full / 초경량 Lite)',
+              '| 구분 | 파일 | 특징 |',
+              '| --- | --- | --- |',
+              '| **대용량 Full (Inno Setup)** | \`AhBi_Simple_Parttion-Setup-' + verTag + '.exe\` | Electron 전체 런타임 내장 — WebView2 없는 WinPE/오프라인 권장 |',
+              '| **대용량 Full (NSIS Setup)** | \`AhBi_Simple_Parttion-NSIS-Setup-' + verTag + '.exe\` | Electron 전체 런타임 내장 NSIS 설치 프로그램 |',
+              '| **초경량 Lite (단일 EXE)** | \`AhBi_Simple_Parttion-Lite-' + verTag + '.exe\` | Tauri/Rust WebView2 초경량 포터블 (~수 MB, 일반 Windows 권장) |',
+              '| **초경량 Lite (설치형)** | \`AhBi_Simple_Parttion-Lite-Setup-' + verTag + '.exe\` | Tauri/Rust 초경량 NSIS 설치 프로그램 |',
+              '| **네이티브 CLI 엔진** | \`ahbiyout_core-' + verTag + '.exe\` | PowerShell 무의존 Win32 C++ 디스크/BCD/VSS/복원 코어 |',
+              '',
+              '---',
+              ''
+            ].join('\n');
             try {
               const txt = fs.readFileSync('docs/PATCH_NOTES.md', 'utf8');
               const sections = txt.split(/^# /m).filter(Boolean);
               const latest = sections[0] ? '# ' + sections[0] : txt.slice(0, 2500);
-              fs.writeFileSync('RELEASE_CHANGELOG.md', latest.trim());
+              fs.writeFileSync('RELEASE_CHANGELOG.md', guide + latest.trim());
             } catch (e) {
-              fs.writeFileSync('RELEASE_CHANGELOG.md', 'AhBi_Simple_Parttion Release ' + process.env.GITHUB_REF_NAME);
+              fs.writeFileSync('RELEASE_CHANGELOG.md', guide + 'AhBi_Simple_Parttion Release ' + verTag);
             }
           "
 
-      - name: Publish GitHub Release (Installer Files ONLY)
+      - name: Publish GitHub Release (Large Full + Small Lite Assets)
         if: steps.check_tag.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
@@ -178,6 +252,6 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
-            release/publish/*Setup*.exe
+            release/publish/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
