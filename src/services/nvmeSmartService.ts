@@ -1,5 +1,5 @@
 /**
- * AhBi_Simple_Parttion v2.1.0 — NVMe & Storage S.M.A.R.T. Health Telemetry Service
+ * AhBi_Simple_Parttion — NVMe & Storage S.M.A.R.T. Health Telemetry Service
  * - Tier 1: Direct Native C++ IOCTL SMART scan (PowerShell-free for WinPE)
  * - Tier 2: PowerShell Storage API & WMI reliability counters (optional fallback)
  * - Web Preview: Clearly labeled simulated trend data when no desktop bridge exists
@@ -62,6 +62,13 @@ export interface SmartHistoryPoint {
 export interface SmartProbeResult {
   snapshot: SmartSnapshot | null;
   error?: string;
+}
+
+export interface SmartProbeOptions {
+  /** Pre-fetched result of systemApi.nativeDiskRaw.scanDrives() shared across drives in one polling tick. */
+  prefetchedRawDrives?: any[] | null;
+  /** When true, return immediately after Tier 1 IOCTL if temperature and wear-leveling are already available. */
+  fastBackground?: boolean;
 }
 
 type SmartHistoryStore = Record<string, SmartHistoryPoint[]>;
@@ -233,12 +240,26 @@ function normalizeHealth(raw: string | undefined | null, predictFailure: boolean
 }
 
 /**
+ * Fetches native IOCTL drive list once per polling cycle so multi-drive scans do not duplicate IOCTL work.
+ */
+export async function prefetchRawDrivesList(): Promise<any[] | null> {
+  if (!isDesktopBridgeAvailable()) return null;
+  try {
+    const rawList = await systemApi.nativeDiskRaw.scanDrives();
+    return Array.isArray(rawList) ? rawList : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Probes live S.M.A.R.T. metrics for a single physical drive.
  * Never fabricates fake data on real Electron/Tauri desktops when probing fails.
  */
 export async function probeDriveSmart(
   disk: DiskInfo,
-  hasPowerShellEnv: boolean | null
+  hasPowerShellEnv: boolean | null,
+  options?: SmartProbeOptions
 ): Promise<SmartProbeResult> {
   const diskNum = Number(disk.Number);
   if (!isDesktopBridgeAvailable()) {
@@ -252,14 +273,17 @@ export async function probeDriveSmart(
 
   const ioctlErrors: string[] = [];
   let ioctlSnapshot: SmartSnapshot | null = null;
+  const hasPrefetched = options && Object.prototype.hasOwnProperty.call(options, 'prefetchedRawDrives');
 
   // Tier 1: Direct Native C++ IOCTL SMART scan (works without PowerShell in WinPE)
   try {
     const [rawList, rawDetail] = await Promise.all([
-      systemApi.nativeDiskRaw.scanDrives().catch((e: any) => {
-        ioctlErrors.push(String(e?.message || e));
-        return null;
-      }),
+      hasPrefetched
+        ? Promise.resolve(options?.prefetchedRawDrives ?? null)
+        : systemApi.nativeDiskRaw.scanDrives().catch((e: any) => {
+            ioctlErrors.push(String(e?.message || e));
+            return null;
+          }),
       systemApi.nativeDiskRaw.querySmart(diskNum).catch((e: any) => {
         ioctlErrors.push(String(e?.message || e));
         return null;
@@ -267,7 +291,10 @@ export async function probeDriveSmart(
     ]);
 
     const matchedDrive = Array.isArray(rawList)
-      ? rawList.find((d: any) => Number(d?.driveIndex ?? d?.index ?? d?.diskNumber) === diskNum)
+      ? rawList.find((d: any) => {
+          const rawIdx = d?.driveIndex ?? d?.index ?? d?.diskNumber;
+          return rawIdx !== null && rawIdx !== undefined && Number(rawIdx) === diskNum;
+        })
       : null;
 
     let detailObj: any = null;
@@ -350,9 +377,20 @@ export async function probeDriveSmart(
     ioctlErrors.push(String(e?.message || e));
   }
 
+  // Fast path for background polling: skip spawning PowerShell when direct IOCTL already returned temp & wear
+  if (
+    options?.fastBackground &&
+    ioctlSnapshot &&
+    ioctlSnapshot.temperature !== null &&
+    ioctlSnapshot.wearPercent !== null
+  ) {
+    appendSmartSample(resolveHistoryKey(disk), ioctlSnapshot);
+    return { snapshot: ioctlSnapshot };
+  }
+
   // Tier 2: PowerShell Storage API & WMI reliability counters (when available)
   if (hasPowerShellEnv !== false) {
-    const safeDiskNum = Math.max(0, Math.floor(diskNum));
+    const safeDiskNum = Number.isFinite(diskNum) ? Math.max(0, Math.floor(diskNum)) : 0;
     const script = `
 $ErrorActionPreference = "SilentlyContinue"
 $OutputEncoding = [System.Text.Encoding]::UTF8

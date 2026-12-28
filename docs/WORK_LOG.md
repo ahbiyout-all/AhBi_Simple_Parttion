@@ -1,8 +1,28 @@
 # 🛠 AhBi_Simple_Parttion 작업 로그 (Work Log)
 
-- **최신 버전**: `v2.2.0`
+- **최신 버전**: `v2.2.2`
 - **최종 업데이트**: 2026-12-28
 - **개발자**: AhBiYout ((주)청운정보시스템)
+
+---
+
+## 2026-12-28 — v2.2.2 심층 감사(Self-Reflection & Deep Audit)·오류 수정·보안 강화·문서/버전 동기화 로그
+
+- `main.js`: `setWindowOpenHandler` 팝업 차단 및 허용 HTTPS 외부 오픈, `save-file` 파일명 정제 및 `path.resolve` 경계 검증, `check-github-update` 자동 업데이트 필터 `Lite` 제외.
+- `src-tauri/src/lib.rs`: 미사용 레거시 초기화 스크립트(`__TAURI_STANDALONE_MODE__`, `__TAURI_STANDALONE_TAB__`) 제거.
+- `src/services/nvmeSmartService.ts`: `Number(null) === 0` 오매칭 방어, `Number.isFinite(diskNum)` 가드, 오래된 버전 주석 제거.
+- `src/tabs/NvmeSmartTab.tsx`: `hasPowerShellEnvRef` 적용으로 재로딩 깜빡임 제거, 실패한 백그라운드 폴링 시 표시 시각(`lastUpdated`) 오갱신 방지.
+- `src/lib/winpeDialog.ts`, `src/services/diskOperationsEngine.ts`: `autofocus` 속성 수정 및 오래된 버전 주석 제거.
+- `scripts/sync_version.js`: SemVer 형식 검증 및 `package-lock.json` 루트 버전 자동 동기화 추가.
+- `npm audit --omit=dev` 확인(취약점 0건), `node scripts/sync_version.js 2.2.2` 실행(17개 파일 + `github_sync.bat`/`github_release.bat` `v2.1.0` 잔재 해소), `README.md` 및 `docs/` 문서 전체 현행화.
+
+---
+
+## 2026-12-28 — v2.2.1 NVMe S.M.A.R.T. 10초 백그라운드 자동 갱신 최적화 로그
+
+- `src/services/nvmeSmartService.ts`: `SmartProbeOptions` 및 `prefetchRawDrivesList()` 추가, 주기당 IOCTL 스캔 1회 공유 및 백그라운드 갱신 시 Tier 2 PowerShell 생략 경로 구현.
+- `src/tabs/NvmeSmartTab.tsx`: 기본 폴링 주기 `10초` 추가 및 `safeStorage` 영구 저장, 비중첩 `setTimeout` 스케줄러, `visibilitychange` 일시 중지/즉시 복귀 갱신, 헤더 실시간 펄스 표시 추가.
+- `scripts/sync_version.js 2.2.1` 실행 및 `package-lock.json`, `docs/` 문서 동기화 완료.
 
 ---
 

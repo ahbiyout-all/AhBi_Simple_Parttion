@@ -294,18 +294,12 @@ function createWindow() {
     }
   });
 
-  win.webContents.setWindowOpenHandler(() => ({
-    action: 'allow',
-    overrideBrowserWindowOptions: {
-      autoHideMenuBar: true,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        nodeIntegration: false,
-        contextIsolation: true,
-        devTools: isDev
-      }
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedHttpsUrl(url, ALLOWED_EXTERNAL_HOSTS)) {
+      shell.openExternal(url).catch(() => {});
     }
-  }));
+    return { action: 'deny' };
+  });
 
   if (screenWidth <= 1024 || screenHeight <= 768) {
     win.maximize();
@@ -907,8 +901,20 @@ ipcMain.handle('save-file', async (event, { filename, content, folder }) => {
     } else {
       baseDir = app.getPath('desktop');
     }
+    const rawLeaf = path.basename(String(filename || ''));
+    const safeFileName = rawLeaf
+      .replace(/[<>:"/\\|?*\0]/g, '_')
+      .replace(/\.+$/, '')
+      .trim();
+    if (!safeFileName || safeFileName === '.' || safeFileName === '..') {
+      return { success: false, error: '유효하지 않은 파일 이름입니다.' };
+    }
     if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
-    const fullPath = path.join(baseDir, filename);
+    const resolvedBase = path.resolve(baseDir);
+    const fullPath = path.resolve(resolvedBase, safeFileName);
+    if (!fullPath.startsWith(resolvedBase + path.sep)) {
+      return { success: false, error: '허용된 저장 디렉터리를 벗어난 경로입니다.' };
+    }
     fs.writeFileSync(fullPath, '\ufeff' + content, 'utf8');
     return { success: true, path: fullPath };
   } catch (error) {
@@ -1388,9 +1394,9 @@ ipcMain.handle('check-github-update', async (event, currentVersionInput) => {
     }
     const assets = Array.isArray(release.assets) ? release.assets : [];
     const installerAsset =
-      assets.find((a) => /AhBi_Simple_Parttion-Setup.*\.exe$/i.test(a.name || '') && !/NSIS|Portable/i.test(a.name || '')) ||
-      assets.find((a) => /Setup.*\.exe$/i.test(a.name || '') && !/Portable/i.test(a.name || '')) ||
-      assets.find((a) => /\.exe$/i.test(a.name || '') && !/Portable|core/i.test(a.name || ''));
+      assets.find((a) => /AhBi_Simple_Parttion-Setup.*\.exe$/i.test(a.name || '') && !/NSIS|Portable|Lite/i.test(a.name || '')) ||
+      assets.find((a) => /Setup.*\.exe$/i.test(a.name || '') && !/Portable|Lite/i.test(a.name || '')) ||
+      assets.find((a) => /\.exe$/i.test(a.name || '') && !/Portable|Lite|core/i.test(a.name || ''));
 
     const safeAssetUrl = installerAsset && isAllowedHttpsUrl(installerAsset.browser_download_url, ALLOWED_UPDATE_HOSTS)
       ? installerAsset.browser_download_url

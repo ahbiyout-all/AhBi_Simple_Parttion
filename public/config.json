@@ -1,6 +1,6 @@
 {
   "appName": "AhBi_Simple_Parttion",
-  "version": "2.2.0",
+  "version": "2.2.2",
   "architecture": "partition_standalone",
   "defaultApp": "disk",
   "modules": [

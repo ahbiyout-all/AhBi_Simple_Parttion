@@ -1,5 +1,5 @@
 /**
- * AhBi_Simple_Parttion v2.0.0 — Technician Disk Operations & Safety Engine
+ * AhBi_Simple_Parttion — Technician Disk Operations & Safety Engine
  * Pure, deterministic analyzers and script generators for WinPE / Windows deployment workflows:
  * - Risk & typed-confirmation analyzer + automatic BCD/partition backup scripts
  * - 4K / 1MB partition alignment auditor

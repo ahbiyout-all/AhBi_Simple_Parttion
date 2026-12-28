@@ -32,6 +32,10 @@ function getTargetVersion() {
 }
 
 const version = getTargetVersion();
+if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
+  console.error(`[ERROR] Invalid SemVer version format: "${version}". Expected X.Y.Z`);
+  process.exit(1);
+}
 const vTag = `v${version}`;
 const fourPartVersion = `${version}.0`;
 
@@ -60,6 +64,27 @@ function updateFile(relPath, replacerFn) {
 
 updateFile('package.json', (content) => {
   return content.replace(/"version":\s*"[^"]+"/, `"version": "${version}"`);
+});
+
+updateFile('package-lock.json', (content) => {
+  try {
+    const lock = JSON.parse(content);
+    let modified = false;
+    if (lock.version !== version) {
+      lock.version = version;
+      modified = true;
+    }
+    if (lock.packages && lock.packages[''] && lock.packages[''].version !== version) {
+      lock.packages[''].version = version;
+      modified = true;
+    }
+    if (!modified) return content;
+    return content
+      .replace(/^(\s*"version":\s*)"[^"]+"/m, `$1"${version}"`)
+      .replace(/("packages":\s*\{\s*"":\s*\{[\s\S]*?"version":\s*)"[^"]+"/, `$1"${version}"`);
+  } catch {
+    return content;
+  }
 });
 
 updateFile('public/config.json', (content) => {

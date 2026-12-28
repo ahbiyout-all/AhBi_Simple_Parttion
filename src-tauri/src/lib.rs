@@ -661,20 +661,15 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![run_powershell, run_cmd, run_cpp_sidecar, get_path, save_file, check_is_admin, restart_as_admin, quit_app])
         .setup(|app| {
             let title = "AhBi_Simple_Parttion - Disk & Partition Manager";
-            let init_script = "window.__TAURI_STANDALONE_MODE__ = 'standalone'; window.__TAURI_STANDALONE_TAB__ = 'disk';";
-            
-            let mut win_builder = tauri::WebviewWindowBuilder::new(
+
+            let win_builder = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
                 tauri::WebviewUrl::App("index.html".into())
             )
             .title(title)
             .inner_size(1280.0, 900.0);
-            
-            if !init_script.is_empty() {
-                win_builder = win_builder.initialization_script(&init_script);
-            }
-            
+
             let _window = win_builder.build()?;
             Ok(())
         })

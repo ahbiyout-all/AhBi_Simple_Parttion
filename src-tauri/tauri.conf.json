@@ -1,6 +1,6 @@
 {
   "productName": "AhBi_Simple_Parttion",
-  "version": "2.2.0",
+  "version": "2.2.2",
   "identifier": "com.ahbiyout.simplepartition",
   "build": {
     "frontendDist": "../dist"

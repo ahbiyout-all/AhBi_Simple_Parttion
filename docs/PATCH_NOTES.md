@@ -1,3 +1,43 @@
+# 🛠 AhBi_Simple_Parttion v2.2.2 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.2.2 (심층 감사 오류 수정, 데스크톱 보안·업데이트 경로 강화, SSoT 버전 동기화 및 문서 정비)
+- **배포일**: 2026년 12월 28일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Electron / Tauri 데스크톱 보안 및 업데이트 정합성 강화
+- **`main.js` (`setWindowOpenHandler`)**: 임의의 팝업 창 생성을 차단해 신뢰되지 않은 페이지에 `preload.js`가 노출되지 않도록 보호하고, 허용된 HTTPS 도메인만 외부 브라우저로 안전하게 열도록 변경했습니다.
+- **`main.js` (`save-file`)**: 저장 파일명에 `path.basename` 및 금지 문자 제거를 적용하고, `path.resolve` + `path.sep` 경계 검증을 추가해 지정 디렉터리 외부 쓰기를 차단했습니다.
+- **`main.js` (`check-github-update`)**: 대용량 Full(Electron)과 초경량 Lite(Tauri) 동시 배포 환경에서 Electron 자동 업데이터가 `Lite` 바이너리를 잘못 선택하지 않도록 폴백 필터에서 `Lite`를 제외했습니다.
+- **`src-tauri/src/lib.rs`**: v2.2.0에서 제거된 미사용 전역 주입 스크립트(`__TAURI_STANDALONE_MODE__`, `__TAURI_STANDALONE_TAB__`)를 정리했습니다.
+
+### 2. S.M.A.R.T. 수집·UI 버그 수정
+- **`src/services/nvmeSmartService.ts`**: IOCTL 드라이브 인덱스 매칭 시 `null`이 `0`으로 강제 변환되어 Disk 0에 오매칭되는 버그를 수정하고, `diskNum`이 비유한 값(`NaN`/`Infinity`)일 때 PowerShell 스크립트 오류를 방지했습니다. 헤더의 오래된 버전 주석도 제거했습니다.
+- **`src/tabs/NvmeSmartTab.tsx`**: `hasPowerShellEnv`를 `ref`로 참조하도록 변경해 비동기 환경 감지 완료 시 디스크 목록이 재로딩·깜빡이는 현상을 제거했습니다. 또한 실제 스냅샷이 수신될 때만 헤더의 마지막 갱신 시각을 갱신해 실패한 폴링이 성공처럼 보이지 않게 개선했습니다.
+- **`src/lib/winpeDialog.ts`**: 파일 탐색기 입력창의 잘못된 `focus` 속성을 표준 `autofocus`로 수정했습니다.
+
+### 3. SSoT 버전 관리 및 문서 정비
+- **`scripts/sync_version.js`**: CLI 버전 형식(SemVer) 검증을 추가하고 `package-lock.json` 루트 버전을 자동 동기화하도록 확장했습니다. `github_sync.bat`·`github_release.bat`의 오래된 `v2.1.0` 잔재를 `v2.2.2`로 일괄 정렬했습니다.
+- **`src/services/diskOperationsEngine.ts`**: 드리프트를 유발하던 하드코딩 버전 주석(`v2.0.0`)을 제거했습니다.
+- **`README.md`, `docs/ARCHITECTURE.md`, `docs/WORK_LOG.md`, `docs/PATCH_NOTES.md`**: NVMe S.M.A.R.T. 10초 백그라운드 모니터링, 대용량 Full + 초경량 Lite 이중 릴리즈 파이프라인, 보안 경계 및 버전 동기화 범위를 최신 상태로 반영했습니다.
+
+---
+
+# 🛠 AhBi_Simple_Parttion v2.2.1 (패치) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.2.1 (NVMe S.M.A.R.T. 10초 백그라운드 자동 갱신 최적화)
+- **배포일**: 2026년 12월 28일
+- **구분**: 패치(PATCH)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. NVMe S.M.A.R.T. 10초 자동 백그라운드 폴링 최적화
+- **`src/services/nvmeSmartService.ts`**: `prefetchRawDrivesList()`를 추가하여 주기당 `nativeDiskRaw.scanDrives()` IOCTL 호출을 드라이브 수만큼 반복하지 않고 1회로 단일화했습니다. 백그라운드 폴링(`fastBackground: true`) 시 IOCTL에서 온도와 웨어 레벨링 수치가 이미 확보되면 불필요한 Tier 2 PowerShell 프로세스 실행을 건너뜁니다.
+- **`src/tabs/NvmeSmartTab.tsx`**: 기본 자동 갱신 주기를 `10초`(`10000ms`)로 설정하고 `safeStorage`에 사용자 선택값을 유지합니다. 중복 실행을 방지하는 자기 재예약 `setTimeout` 체인, 비활성 탭 일시 중지 및 복귀 시 즉시 동기화(`visibilitychange`), 헤더 실시간 갱신 표시 점을 추가했습니다.
+
+---
+
 # 🛠 AhBi_Simple_Parttion v2.2.0 (마이너) 노트 (Patch Notes)
 
 ## 📅 패치 개요

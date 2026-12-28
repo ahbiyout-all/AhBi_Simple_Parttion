@@ -19,8 +19,8 @@ if %ERRORLEVEL% NEQ 0 (
   goto INSTALLER_ERROR_EXIT
 )
 
-for /f "tokens=*" %%V in ('node -e "try { const p=require('./package.json'); console.log('v'+p.version); } catch(e) { console.log('v2.2.0'); }"') do set "PATCH_VERSION=%%V"
-if not defined PATCH_VERSION set "PATCH_VERSION=v2.2.0"
+for /f "tokens=*" %%V in ('node -e "try { const p=require('./package.json'); console.log('v'+p.version); } catch(e) { console.log('v2.2.2'); }"') do set "PATCH_VERSION=%%V"
+if not defined PATCH_VERSION set "PATCH_VERSION=v2.2.2"
 
 echo [*] Target Version: !PATCH_VERSION!
 

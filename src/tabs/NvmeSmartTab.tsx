@@ -27,11 +27,13 @@ import {
   exportSmartHistoryCsv,
   isNvmeDrive,
   loadSmartHistory,
+  prefetchRawDrivesList,
   probeDriveSmart,
   resolveHistoryKey,
   type SmartHistoryPoint,
   type SmartSnapshot
 } from '@/services/nvmeSmartService';
+import { safeStorage } from '@/utils/safeStorage';
 import { TemperatureTrendChart, WearLevelTrendChart } from '@/components/smart/SmartTrendCharts';
 import { WinpeDialog } from '@/lib/winpeDialog';
 
@@ -40,13 +42,28 @@ interface NvmeSmartTabProps {
   addLog?: (msg: string, type?: LogEntry['type']) => void;
 }
 
+const DEFAULT_POLL_INTERVAL_MS = 10000;
+const POLL_STORAGE_KEY = 'ahbi_nvme_smart_poll_ms_v1';
+
 const POLL_OPTIONS = [
   { labelKo: '수동', labelEn: 'Off', value: 0 },
   { labelKo: '5초', labelEn: '5s', value: 5000 },
+  { labelKo: '10초', labelEn: '10s', value: 10000 },
   { labelKo: '15초', labelEn: '15s', value: 15000 },
   { labelKo: '30초', labelEn: '30s', value: 30000 },
   { labelKo: '60초', labelEn: '60s', value: 60000 }
 ];
+
+const getInitialPollInterval = (): number => {
+  const raw = safeStorage.getItem(POLL_STORAGE_KEY);
+  if (raw !== null) {
+    const parsed = Number(raw);
+    if (POLL_OPTIONS.some((opt) => opt.value === parsed)) {
+      return parsed;
+    }
+  }
+  return DEFAULT_POLL_INTERVAL_MS;
+};
 
 const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
   const isKo = lang === 'KO';
@@ -61,11 +78,36 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [loadingDisks, setLoadingDisks] = useState<boolean>(true);
   const [scanning, setScanning] = useState<boolean>(false);
-  const [pollIntervalMs, setPollIntervalMs] = useState<number>(15000);
+  const [bgRefreshing, setBgRefreshing] = useState<boolean>(false);
+  const [pollIntervalMs, setPollIntervalMsState] = useState<number>(getInitialPollInterval);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [diskLoadError, setDiskLoadError] = useState<string | null>(null);
 
   const isScanningRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const lastUpdatedRef = useRef<number>(0);
+  const pollTimerRef = useRef<number | null>(null);
+  const hasPowerShellEnvRef = useRef<boolean | null>(hasPowerShellEnv);
+
+  useEffect(() => {
+    hasPowerShellEnvRef.current = hasPowerShellEnv;
+  }, [hasPowerShellEnv]);
+
+  const setPollIntervalMs = useCallback((value: number) => {
+    setPollIntervalMsState(value);
+    safeStorage.setItem(POLL_STORAGE_KEY, String(value));
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const visibleDisks = useMemo(() => {
     const filtered = nvmeOnly ? disks.filter(isNvmeDrive) : disks;
@@ -91,40 +133,73 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
     async (targetDisks: DiskInfo[], silent = false) => {
       if (targetDisks.length === 0 || isScanningRef.current) return;
       isScanningRef.current = true;
-      if (!silent) setScanning(true);
+      if (silent) {
+        setBgRefreshing(true);
+      } else {
+        setScanning(true);
+      }
 
-      const nextSnapshots: Record<number, SmartSnapshot> = {};
-      const nextErrors: Record<number, string> = {};
-      const nextHistories: Record<string, SmartHistoryPoint[]> = {};
+      try {
+        // Fetch raw IOCTL drive list once per cycle instead of once per drive
+        const prefetchedRawDrives = await prefetchRawDrivesList();
+        const nextSnapshots: Record<number, SmartSnapshot> = {};
+        const nextErrors: Record<number, string> = {};
+        const nextHistories: Record<string, SmartHistoryPoint[]> = {};
 
-      await Promise.all(
-        targetDisks.map(async (disk) => {
-          const res = await probeDriveSmart(disk, hasPowerShellEnv);
-          const key = resolveHistoryKey(disk);
-          nextHistories[key] = loadSmartHistory(key);
-          if (res.snapshot) {
-            nextSnapshots[disk.Number] = res.snapshot;
-          } else if (res.error) {
-            nextErrors[disk.Number] = res.error;
-          }
-        })
-      );
+        await Promise.all(
+          targetDisks.map(async (disk) => {
+            const res = await probeDriveSmart(disk, hasPowerShellEnvRef.current, {
+              prefetchedRawDrives,
+              fastBackground: silent
+            });
+            const key = resolveHistoryKey(disk);
+            nextHistories[key] = loadSmartHistory(key);
+            if (res.snapshot) {
+              nextSnapshots[disk.Number] = res.snapshot;
+            } else if (res.error) {
+              nextErrors[disk.Number] = res.error;
+            }
+          })
+        );
 
-      setSnapshots((prev) => ({ ...prev, ...nextSnapshots }));
-      setErrors((prev) => {
-        const merged = { ...prev };
-        for (const d of targetDisks) {
-          if (nextSnapshots[d.Number]) delete merged[d.Number];
-          else if (nextErrors[d.Number]) merged[d.Number] = nextErrors[d.Number];
+        if (!isMountedRef.current) return;
+
+        const hasFreshSnapshot = Object.keys(nextSnapshots).length > 0;
+        if (hasFreshSnapshot) {
+          setSnapshots((prev) => ({ ...prev, ...nextSnapshots }));
         }
-        return merged;
-      });
-      setHistories((prev) => ({ ...prev, ...nextHistories }));
-      setLastUpdated(Date.now());
-      isScanningRef.current = false;
-      if (!silent) setScanning(false);
+        setErrors((prev) => {
+          const merged = { ...prev };
+          let changed = false;
+          for (const d of targetDisks) {
+            if (nextSnapshots[d.Number] && d.Number in merged) {
+              delete merged[d.Number];
+              changed = true;
+            } else if (nextErrors[d.Number] && merged[d.Number] !== nextErrors[d.Number]) {
+              merged[d.Number] = nextErrors[d.Number];
+              changed = true;
+            }
+          }
+          return changed ? merged : prev;
+        });
+        setHistories((prev) => ({ ...prev, ...nextHistories }));
+        const now = Date.now();
+        lastUpdatedRef.current = now;
+        if (hasFreshSnapshot) {
+          setLastUpdated(now);
+        }
+      } finally {
+        isScanningRef.current = false;
+        if (isMountedRef.current) {
+          if (silent) {
+            setBgRefreshing(false);
+          } else {
+            setScanning(false);
+          }
+        }
+      }
     },
-    [hasPowerShellEnv]
+    []
   );
 
   const loadDiskListAndScan = useCallback(async () => {
@@ -132,6 +207,7 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
     setDiskLoadError(null);
     try {
       const res = await diskService.getDiskDetails();
+      if (!isMountedRef.current) return;
       if (res.source === 'Error' && res.disks.length === 0) {
         setDisks([]);
         setDiskLoadError(res.error || (isKo ? '물리 디스크 목록을 불러오지 못했습니다.' : 'Failed to enumerate physical disks.'));
@@ -152,9 +228,13 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
       setLoadingDisks(false);
       await scanDrivesTelemetry(res.disks, false);
     } catch (e: any) {
-      setDiskLoadError(e?.message || String(e));
+      if (isMountedRef.current) {
+        setDiskLoadError(e?.message || String(e));
+      }
     } finally {
-      setLoadingDisks(false);
+      if (isMountedRef.current) {
+        setLoadingDisks(false);
+      }
     }
   }, [isKo, scanDrivesTelemetry]);
 
@@ -162,12 +242,51 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
     loadDiskListAndScan();
   }, [loadDiskListAndScan]);
 
+  // Self-scheduling background refresh (prevents overlapping scans on slow hardware)
+  // Pauses when the window is hidden and catches up immediately on visibility restore.
   useEffect(() => {
-    if (pollIntervalMs <= 0 || disks.length === 0) return;
-    const timer = window.setInterval(() => {
-      scanDrivesTelemetry(disks, true);
-    }, pollIntervalMs);
-    return () => window.clearInterval(timer);
+    if (pollIntervalMs <= 0 || disks.length === 0) {
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+      }
+      pollTimerRef.current = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (!document.hidden) {
+          await scanDrivesTelemetry(disks, true);
+        }
+        scheduleNext();
+      }, pollIntervalMs);
+    };
+
+    const handleVisibilityChange = () => {
+      if (cancelled || document.hidden) return;
+      if (Date.now() - lastUpdatedRef.current >= pollIntervalMs) {
+        void scanDrivesTelemetry(disks, true).finally(() => scheduleNext());
+      }
+    };
+
+    scheduleNext();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [pollIntervalMs, disks, scanDrivesTelemetry]);
 
   const handleClearHistory = async () => {
@@ -321,8 +440,16 @@ const NvmeSmartTab: React.FC<NvmeSmartTabProps> = ({ lang, addLog }) => {
                 ? '웨어 레벨링 소모율(%) 및 온도 추이를 로컬에 기록하고 실시간으로 감시합니다.'
                 : 'Track NVMe wear-leveling percentage and temperature trends with local history.'}
               {lastUpdated && (
-                <span className="ml-2 font-mono opacity-80">
+                <span className="ml-2 font-mono opacity-80 inline-flex items-center gap-1.5">
                   · {new Date(lastUpdated).toLocaleTimeString()}
+                  {pollIntervalMs > 0 && (
+                    <span
+                      className={`inline-block w-1.5 h-1.5 rounded-full ${
+                        bgRefreshing ? 'bg-sky-400 animate-ping' : 'bg-emerald-400'
+                      }`}
+                      title={isKo ? `${pollIntervalMs / 1000}초마다 백그라운드 자동 갱신 중` : `Auto-refreshing every ${pollIntervalMs / 1000}s in background`}
+                    />
+                  )}
                 </span>
               )}
             </p>

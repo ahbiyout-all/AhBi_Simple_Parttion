@@ -1,6 +1,6 @@
 # 🏗 AhBi_Simple_Parttion 아키텍처 및 운영 가이드
 
-- **기준 버전**: `v2.2.0`
+- **기준 버전**: `v2.2.2`
 - **최종 업데이트**: 2026-12-28
 - **개발자**: AhBiYout ((주)청운정보시스템)
 
@@ -12,17 +12,17 @@ AhBi_Simple_Parttion은 Windows 및 PowerShell 없는 최소 WinPE 환경을 모
 
 1. **프런트엔드 (React + TypeScript + Vite + Tailwind)**
    - `src/tabs/DiskTab.tsx`: 디스크·파티션 시각 맵(드래그 리사이즈), 대기 작업 큐(Undo/Redo), `PENDING_DIFF_PREVIEW` 안전 적용 게이트, WIM/VHD/ISO/VSS 워크플로.
-   - `src/tabs/NvmeSmartTab.tsx`: 전용 NVMe S.M.A.R.T. 헬스 모니터링 탭(드라이브 필터, 자동 폴링, KPI 요약, 섹터 오류 매트릭스, CSV 내보내기).
+   - `src/tabs/NvmeSmartTab.tsx`: 전용 NVMe S.M.A.R.T. 헬스 모니터링 탭(드라이브 필터, 기본 10초 백그라운드 비중첩 `setTimeout` 폴링, `visibilitychange` 일시 중지/즉시 복귀 갱신, `hasPowerShellEnvRef` 기반 무깜빡임 초기화, KPI 요약, 섹터 오류 매트릭스, CSV 내보내기).
    - `src/components/smart/SmartTrendCharts.tsx`: 무의존 반응형 SVG 온도(`55°C`/`65°C` 임계선) 및 웨어 레벨링(`80%` 경고선) 추이 차트.
    - `src/components/disk/`: v2.0.0 모듈화 UI(`TechnicianSuiteBar`, `PendingChangesDiffModal`, `DiskAlignmentModal`, `MbrToGptModal`, `DiskCloneModal`, `SecureWipeModal`, `BareMetalBackupModal`).
    - `src/components/modals/`: 작업별 모달(`disk/` — 스트리밍 `ImagingProgressModal`, `probeDriveSmart` 공용 `DiskSmartModal` 포함, `repair/`, `shell/`), 단일 최소화 독 `ModalMinimizedDock.tsx`, `ModalRenderer.tsx` 브리지(`ahbi:disk-action`).
    - `src/services/systemApi.ts`: Electron / Tauri / 웹 미리보기 통합 IPC 계층, 비재시도 직렬 명령 큐(JS 안전 타임아웃 190초/61분, 네이티브 타임아웃 상위 정렬).
-   - `src/services/nvmeSmartService.ts`: IOCTL/PowerShell 2계층 단일 S.M.A.R.T. 수집기(`NvmeSmartTab` 및 `DiskSmartModal` 공용), `safeStorage` 기반 60개 샘플 추이 저장 및 CSV 내보내기.
+   - `src/services/nvmeSmartService.ts`: IOCTL/PowerShell 2계층 단일 S.M.A.R.T. 수집기(`NvmeSmartTab` 및 `DiskSmartModal` 공용), 주기당 1회 `prefetchRawDrivesList()`, 백그라운드 고속 경로(`fastBackground`), `safeStorage` 기반 60개 샘플 추이 저장 및 CSV 내보내기.
    - `src/services/partitionPendingEngine.ts`: 비파괴 미리보기 적용 및 충돌 없는 `diskpart`/PowerShell 스크립트 생성.
    - `src/services/diskOperationsEngine.ts`: 위험도 분석·BCD/파티션 자동 백업·4K 정렬 감사·MBR2GPT·OS 복제·보안 삭제·베어메탈 백업/복원 엔진.
-   - `src/lib/winpeDialog.ts`: `window.alert`/`confirm`/`prompt`를 대체하는 인라인 UI 다이얼로그 및 파일 탐색기.
+   - `src/lib/winpeDialog.ts`: `window.alert`/`confirm`/`prompt`를 대체하는 인라인 UI 다이얼로그 및 파일 탐색기(`escapeHtml` 이스케이프 적용).
 2. **데스크톱 셸 (Electron `main.js` / Tauri `src-tauri/src/lib.rs`)**
-   - `main.js`: PowerShell·CMD(`windowsVerbatimArguments: true`)·`diskpart` UTF-16LE BOM 실행 및 볼륨 파싱·C++ 사이드카(장시간 작업 60분/일반 120초 타임아웃)·자동 업데이트(PE 헤더 및 SHA-256 검증).
+   - `main.js`: PowerShell·CMD(`windowsVerbatimArguments: true`)·`diskpart` UTF-16LE BOM 실행 및 볼륨 파싱·C++ 사이드카(장시간 작업 60분/일반 120초 타임아웃)·팝업 차단(`setWindowOpenHandler`)·`save-file` 경로 순회 방어·자동 업데이트(PE 헤더 및 SHA-256 검증, `Lite` 바이너리 제외).
    - `src-tauri/src/lib.rs`: `spawn_blocking` + 동적 타임아웃(60분/180초) 기반 PowerShell·네이티브 `run_cmd`·PE 헤더 검증 사이드카 실행, `MultiByteToWideChar` 기반 CP949/OEM/UTF-16LE 디코딩, `save_file` 경로 순회 차단 및 WinPE 램디스크 기본 경로, WinPE/`fltmc` 관리자 판별, UAC 취소 중복 방지.
 3. **네이티브 Win32 C++ 코어 (`bin/ahbiyout_core.exe`)**
    - `src/services/ahbiyout-core.cpp`: UTF-8 CLI 진입점, PowerShell 우선 라우팅(`HasPowerShellExecutable`), `PeekNamedPipe` + 동적 타임아웃 파이프 실행, OEM/ACP/UTF-16LE → UTF-8 정규화, UTF-16LE BOM `diskpart /s` 임시 스크립트 실행 및 영문/한글 오류 문구 판별(`HasDiskpartError`).
@@ -42,15 +42,17 @@ AhBi_Simple_Parttion은 Windows 및 PowerShell 없는 최소 WinPE 환경을 모
 
 ---
 
-## 3. 버전 관리 (SemVer 2.0.0 & SSoT)
+## 3. 버전 관리 (SemVer 2.0.0 & SSoT) 및 이중 배포
 
-`node scripts/sync_version.js X.Y.Z` 실행 시 다음 파일들이 일괄 동기화됩니다:
+`node scripts/sync_version.js X.Y.Z` 실행 시 SemVer 형식 검증 후 다음 파일들이 일괄 동기화됩니다:
 
-- `package.json`, `public/config.json`, `public/module-manifest.json`
+- `package.json`, `package-lock.json` (루트 및 `packages[""]`), `public/config.json`, `public/module-manifest.json`
 - `src/constants.tsx` (`APP_VERSION`), `src/components/Header.tsx` (`v{APP_VERSION}`)
 - `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
 - `installer.nsh`, `AhBi_Simple_Parttion.iss`, `README.md`
 - `build.bat`, `build_installer.bat`, `build_release.bat`, `build_tauri_modules.bat`, `install.bat`, `github_sync.bat`, `github_release.bat`
 - `scripts/export_github_core.js`
+
+GitHub Actions(`.github/workflows/release.yml`)는 릴리즈당 **대용량 Full**(Electron Inno Setup / NSIS)과 **초경량 Lite**(Tauri/Rust WebView2 단일 EXE / NSIS) 및 `ahbiyout_core-vX.Y.Z.exe`를 함께 스테이징·배포합니다.
 
 문서 기록 대상: `docs/PATCH_NOTES.md`, `docs/WORK_LOG.md`, `docs/ARCHITECTURE.md`.
