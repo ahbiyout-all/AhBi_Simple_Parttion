@@ -51,7 +51,7 @@ jobs:
 
           if ($eventName -eq "workflow_dispatch" -or $refType -eq "tag") {
             "should_release=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            Write-Host "Release forced by $eventName ($refType: $refName) -> $tag"
+            Write-Host "Release forced by $eventName (${refType}: $refName) -> $tag"
             exit 0
           }
 
