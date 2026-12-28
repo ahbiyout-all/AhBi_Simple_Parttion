@@ -71,7 +71,9 @@ VersionInfoDescription={#MyAppName} Installer ({#MyAppVersionTag})
 VersionInfoCopyright=Copyright (c) 1998-2026 AhBiYout. All rights reserved.
 
 [Languages]
+#ifndef NO_KOREAN
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+#endif
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -143,19 +145,20 @@ end;
 function GetExistingUninstallString(): String;
 var
   UninstallPath: String;
-  Keys: array[0..1] of String;
+  Keys: array[0..2] of String;
   Roots: array[0..1] of Integer;
   I, J: Integer;
 begin
   Result := '';
   Keys[0] := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
-  Keys[1] := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\com.ahbiyout.simplepartition';
+  Keys[1] := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\8fccaa04-02be-57e0-a6f0-bd3a01666068';
+  Keys[2] := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\com.ahbiyout.simplepartition';
   Roots[0] := HKEY_LOCAL_MACHINE;
   Roots[1] := HKEY_CURRENT_USER;
 
   for I := 0 to 1 do
   begin
-    for J := 0 to 1 do
+    for J := 0 to 2 do
     begin
       if RegQueryStringValue(Roots[I], Keys[J], 'UninstallString', UninstallPath) then
       begin

@@ -115,7 +115,20 @@ jobs:
             choco install innosetup --yes --no-progress
             $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           }
-          & $iscc "AhBi_Simple_Parttion.iss"
+          $isDir = Split-Path -Parent $iscc
+          $koreanIsl = Join-Path $isDir "Languages\Korean.isl"
+          $unofficialKoreanIsl = Join-Path $isDir "Languages\Unofficial\Korean.isl"
+          $isccArgs = @("AhBi_Simple_Parttion.iss")
+          if (-not (Test-Path $koreanIsl)) {
+            if (Test-Path $unofficialKoreanIsl) {
+              Copy-Item $unofficialKoreanIsl $koreanIsl -Force
+              Write-Host "Copied Unofficial Korean.isl into Languages\"
+            } else {
+              Write-Host "Korean.isl not found in Inno Setup Languages\ -> compiling with English only (/DNO_KOREAN=1)."
+              $isccArgs = @("/DNO_KOREAN=1", "AhBi_Simple_Parttion.iss")
+            }
+          }
+          & $iscc @isccArgs
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
           }
