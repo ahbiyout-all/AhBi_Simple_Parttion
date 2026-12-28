@@ -57,12 +57,12 @@ const DiskAlignmentModal: React.FC<DiskAlignmentModalProps> = ({
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-black">
-              {lang === 'KO' ? '파티션 4K / 1MB 정렬 점검 및 최적화' : 'Partition 4K / 1MB Alignment Audit'}
+              {lang === 'KO' ? '파티션 4K / 1MB 정렬 점검 (읽기 전용 진단)' : '4K / 1MB Alignment Audit (Read-Only)'}
             </h3>
             <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
               {lang === 'KO'
-                ? 'SSD/NVMe 성능 저하 및 쓰기 증폭을 방지하기 위해 시작 오프셋 정렬을 검사합니다.'
-                : 'Inspects starting byte offsets to prevent SSD/NVMe write amplification and slowdown.'}
+                ? '시작 오프셋 정렬을 읽기 전용으로 점검합니다. 파티션을 제자리에서 이동하지 않습니다.'
+                : 'Read-only inspection of partition starting offsets. Does not move partitions in-place.'}
             </p>
           </div>
         </div>
@@ -189,8 +189,8 @@ const DiskAlignmentModal: React.FC<DiskAlignmentModalProps> = ({
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-400" />
           <p className="leading-relaxed">
             {lang === 'KO'
-              ? '비정렬 파티션(mod 4K ≠ 0)의 물리적 시작 오프셋 변경은 데이터 이동을 수반하므로 반드시 백업 후 align=1024(1MB) 옵션으로 재생성하거나 원클릭 백업/복원을 활용하세요.'
-              : 'Fixing a misaligned partition (mod 4K ≠ 0) shifts its start sector. Back up first and recreate with DiskPart align=1024 (1MB) or use Bare-Metal Backup & Restore.'}
+              ? 'Windows Vista 이상에서 생성된 파티션은 기본 1MB(1024KB) 정렬됩니다. 비정렬 파티션(mod 4K ≠ 0)은 이 도구에서 직접 이동할 수 없으므로 반드시 백업 후 align=1024 옵션으로 재생성하거나 원클릭 백업/복원을 활용하세요.'
+              : 'Partitions created on Windows Vista+ default to 1MB alignment. Misaligned partitions (mod 4K ≠ 0) cannot be shifted in-place here—back up first and recreate with DiskPart align=1024 or use Bare-Metal Backup & Restore.'}
           </p>
         </div>
       </div>

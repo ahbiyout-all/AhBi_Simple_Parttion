@@ -1,7 +1,7 @@
 # 🏗 AhBi_Simple_Parttion 아키텍처 및 운영 가이드
 
-- **기준 버전**: `v2.1.0`
-- **최종 업데이트**: 2026-12-27
+- **기준 버전**: `v2.2.0`
+- **최종 업데이트**: 2026-12-28
 - **개발자**: AhBiYout ((주)청운정보시스템)
 
 ---
@@ -15,9 +15,9 @@ AhBi_Simple_Parttion은 Windows 및 PowerShell 없는 최소 WinPE 환경을 모
    - `src/tabs/NvmeSmartTab.tsx`: 전용 NVMe S.M.A.R.T. 헬스 모니터링 탭(드라이브 필터, 자동 폴링, KPI 요약, 섹터 오류 매트릭스, CSV 내보내기).
    - `src/components/smart/SmartTrendCharts.tsx`: 무의존 반응형 SVG 온도(`55°C`/`65°C` 임계선) 및 웨어 레벨링(`80%` 경고선) 추이 차트.
    - `src/components/disk/`: v2.0.0 모듈화 UI(`TechnicianSuiteBar`, `PendingChangesDiffModal`, `DiskAlignmentModal`, `MbrToGptModal`, `DiskCloneModal`, `SecureWipeModal`, `BareMetalBackupModal`).
-   - `src/components/modals/`: 작업별 모달(`disk/` — 스트리밍 `ImagingProgressModal` 포함, `repair/`, `shell/`) 및 `ModalRenderer.tsx` 브리지(`ahbi:disk-action`).
+   - `src/components/modals/`: 작업별 모달(`disk/` — 스트리밍 `ImagingProgressModal`, `probeDriveSmart` 공용 `DiskSmartModal` 포함, `repair/`, `shell/`), 단일 최소화 독 `ModalMinimizedDock.tsx`, `ModalRenderer.tsx` 브리지(`ahbi:disk-action`).
    - `src/services/systemApi.ts`: Electron / Tauri / 웹 미리보기 통합 IPC 계층, 비재시도 직렬 명령 큐(JS 안전 타임아웃 190초/61분, 네이티브 타임아웃 상위 정렬).
-   - `src/services/nvmeSmartService.ts`: IOCTL/PowerShell 2계층 S.M.A.R.T. 수집기, `safeStorage` 기반 60개 샘플 추이 저장 및 CSV 내보내기.
+   - `src/services/nvmeSmartService.ts`: IOCTL/PowerShell 2계층 단일 S.M.A.R.T. 수집기(`NvmeSmartTab` 및 `DiskSmartModal` 공용), `safeStorage` 기반 60개 샘플 추이 저장 및 CSV 내보내기.
    - `src/services/partitionPendingEngine.ts`: 비파괴 미리보기 적용 및 충돌 없는 `diskpart`/PowerShell 스크립트 생성.
    - `src/services/diskOperationsEngine.ts`: 위험도 분석·BCD/파티션 자동 백업·4K 정렬 감사·MBR2GPT·OS 복제·보안 삭제·베어메탈 백업/복원 엔진.
    - `src/lib/winpeDialog.ts`: `window.alert`/`confirm`/`prompt`를 대체하는 인라인 UI 다이얼로그 및 파일 탐색기.
@@ -29,7 +29,6 @@ AhBi_Simple_Parttion은 Windows 및 PowerShell 없는 최소 WinPE 환경을 모
    - `src/native/AhBiDiskRaw.cpp`: IOCTL 물리 디스크 토폴로지(`extentLength` 매칭) 및 NVMe(`ProtocolTypeNvme = 3`) SMART 조회.
    - `src/native/AhBiVssLite.cpp`: 잠긴 파일 복사(`_TRUNCATE` 경로 안전 복사), 실행 OS 드라이브 한정 `RegSaveKeyExW` 하이브 백업, 타임아웃 적용 `vssadmin` 스냅샷 조회.
    - `src/native/AhBiBcdBoot.cpp`: UEFI/BIOS 감지(`_snwprintf_s` `maxLogLen` 버퍼 보호), ESP 마운트/해제, `bcdboot` 실행 및 타임아웃 종료.
-   - `src/native/AhBiFileUnlock.cpp`: 파일 잠금 프로세스 탐색(`shared_ptr` + `CancelSynchronousIo`)·핸들 해제·종료 결과 검증.
    - `src/native/AhBiSysRestore.cpp`: `srclient.dll` 기반 복원 지점 생성/삭제, 동적 버퍼/타임아웃 종료 기반 `RunProcessSilent`, `SystemDrive` 연동 상태 조회 및 레지스트리/서비스 복구.
 
 ---

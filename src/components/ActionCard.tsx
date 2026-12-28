@@ -2,7 +2,6 @@
 import React, { useState, useEffect } from 'react';
 import { SYSTEM_ICONS } from '@/constants';
 import SyncOverlay from './SyncOverlay';
-import { useAppStore } from '@/store/useAppStore';
 
 interface ActionCardProps {
   icon: React.ReactNode;
@@ -37,26 +36,9 @@ const ActionCard: React.FC<ActionCardProps> = ({
   winpeOnly,
   safeModeReady
 }) => {
-  const { envFilter } = useAppStore();
   const [renderSync, setRenderSync] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const isBlockedByWinpe = false;
-
-  // Determine environment classification:
-  // winpeOnly: true => WinPE Rescue only ('winPe')
-  // winpeReady: true => Universal / Dual support ('universal')
-  // otherwise => Active Windows only ('activeOs')
-  const itemEnv: 'activeOs' | 'universal' | 'winPe' = winpeOnly 
-    ? 'winPe' 
-    : winpeReady 
-      ? 'universal' 
-      : 'activeOs';
-
-  const isVisibleByEnv = itemEnv === 'universal' 
-    ? envFilter.universal 
-    : itemEnv === 'winPe' 
-      ? envFilter.winPe 
-      : envFilter.activeOs;
 
   useEffect(() => {
     let timeout1: NodeJS.Timeout;
@@ -81,10 +63,6 @@ const ActionCard: React.FC<ActionCardProps> = ({
       if (frame) cancelAnimationFrame(frame);
     };
   }, [isLoading]);
-
-  if (!isVisibleByEnv) {
-    return null;
-  }
 
   const colorMap: Record<string, string> = {
     blue: "hover:border-blue-500 hover:bg-blue-500/10",

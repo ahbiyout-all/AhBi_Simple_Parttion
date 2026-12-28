@@ -83,14 +83,11 @@ const Header: React.FC<HeaderProps> = ({
     detectedDrives,
     activeTab,
     setActiveTab,
-    isStandalone,
     isAdmin,
     uiScale,
     setUiScale,
     tooltipScale,
-    setTooltipScale,
-    envFilter,
-    setEnvFilter
+    setTooltipScale
   } = useAppStore();
 
   const openSettingsWithTab = (tab: 'all' | 'theme' | 'modules' | 'system', filterText = '') => {
@@ -165,12 +162,8 @@ const Header: React.FC<HeaderProps> = ({
         });
         break;
       case 'smart_monitor':
-        setActiveTab('smart');
-        break;
       case 'smart_scan':
-        focusDiskWorkspace(() =>
-          openModal('DISK_SMART_DIAGNOSTIC', { diskNumber: 0, driveIndex: 0, friendlyName: 'PhysicalDrive 0' })
-        );
+        setActiveTab('smart');
         break;
       case 'chkdsk_wizard':
         focusDiskWorkspace(() => openModal('CHKDSK'));
@@ -284,17 +277,6 @@ const Header: React.FC<HeaderProps> = ({
           setIsSearchOpen(false);
           setSearchQuery('');
         }
-      },
-      {
-        id: 'tool_disk_smart',
-        env: 'universal' as const,
-        title: isKo ? 'SMART 하드웨어 진단' : 'SMART Health Diagnostic',
-        subtitle: isKo ? 'SSD/NVMe 수명·온도·배드 섹터 점검' : 'Check wear level, temp, bad sectors',
-        badge: 'SMART',
-        badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-        keywords: 'smart nvme ssd hdd health 온도 수명 배드섹터 진단',
-        icon: <Activity className="w-4 h-4 text-emerald-400 shrink-0" />,
-        action: () => runModal('DISK_SMART_DIAGNOSTIC', { diskNumber: 0, driveIndex: 0, friendlyName: 'PhysicalDrive 0' })
       },
       {
         id: 'tool_wim_capture',
@@ -476,19 +458,14 @@ const Header: React.FC<HeaderProps> = ({
   }, [isKo, setActiveTab, openModal]);
 
   const filteredSearchResults = useMemo(() => {
-    const envFiltered = searchableItems.filter((item) => {
-      if (item.env === 'universal') return envFilter.universal;
-      if (item.env === 'activeOs') return envFilter.activeOs;
-      return true;
-    });
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return envFiltered.slice(0, 8);
+    if (!q) return searchableItems.slice(0, 8);
     const words = q.split(/\s+/).filter(Boolean);
-    return envFiltered.filter((item) => {
+    return searchableItems.filter((item) => {
       const text = `${item.title} ${item.subtitle} ${item.keywords} ${item.badge}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [searchQuery, searchableItems, envFilter]);
+  }, [searchQuery, searchableItems]);
 
   useEffect(() => {
     setSelectedSearchIndex(0);
@@ -762,11 +739,7 @@ const Header: React.FC<HeaderProps> = ({
                 <div className={dividerCls} />
                 <button type="button" onClick={() => handleMenuAction('smart_monitor')} className={menuItemCls}>
                   <span>{isKo ? 'NVMe SMART 헬스 모니터' : 'NVMe SMART Monitor'}</span>
-                  <span className="text-[9px] text-emerald-400 font-mono">TAB</span>
-                </button>
-                <button type="button" onClick={() => handleMenuAction('smart_scan')} className={menuItemCls}>
-                  <span>{isKo ? 'SMART 하드웨어 진단' : 'SMART Diagnostics'}</span>
-                  <span className="text-[9px] opacity-45 font-mono">SMART</span>
+                  <span className="text-[9px] text-emerald-400 font-mono">SMART</span>
                 </button>
                 <button type="button" onClick={() => handleMenuAction('chkdsk_wizard')} className={menuItemCls}>
                   <span>{isKo ? 'Chkdsk 검사 및 복구' : 'Chkdsk Wizard'}</span>
@@ -1318,54 +1291,6 @@ const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
 
-              {/* Env Filter (moved inside Settings for clean header!) */}
-              {(settingsTab === 'all' || settingsTab === 'system') && matchesSettingsFilter(['환경', '필터', 'pe', 'winpe', 'active', 'universal']) && (
-                <div className={`p-4 rounded-2xl border space-y-2.5 ${theme.isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/5'}`}>
-                  <div className="text-xs font-bold flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>{isKo ? '검색 환경 필터' : 'Environment Filter'}</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEnvFilter((prev) => ({ ...prev, activeOs: !prev.activeOs }))}
-                      className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                        envFilter.activeOs
-                          ? 'bg-blue-500/15 border-blue-500 text-blue-500'
-                          : theme.isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-white/5 border-white/5 text-slate-400'
-                      }`}
-                    >
-                      <Monitor className="w-3.5 h-3.5" />
-                      <span>Active OS</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEnvFilter((prev) => ({ ...prev, winPe: !prev.winPe }))}
-                      className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                        envFilter.winPe
-                          ? 'bg-amber-500/15 border-amber-500 text-amber-500'
-                          : theme.isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-white/5 border-white/5 text-slate-400'
-                      }`}
-                    >
-                      <Disc className="w-3.5 h-3.5" />
-                      <span>WinPE</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEnvFilter((prev) => ({ ...prev, universal: !prev.universal }))}
-                      className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                        envFilter.universal
-                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-500'
-                          : theme.isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-white/5 border-white/5 text-slate-400'
-                      }`}
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>{isKo ? '공통' : 'All'}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* System Info & Privilege */}
               {(settingsTab === 'all' || settingsTab === 'system') && matchesSettingsFilter(['권한', '관리자', '속성', '버전', '저작권', '업데이트', 'admin', 'version', 'info', 'update']) && (
                 <div className={`p-4 rounded-2xl border space-y-2.5 text-[11px] font-mono ${theme.isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-white/5'}`}>
@@ -1378,7 +1303,7 @@ const Header: React.FC<HeaderProps> = ({
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-slate-500/15">
                     <span className="font-sans text-slate-500">{isKo ? '제품 이름' : 'Product'}</span>
-                    <span className="font-bold">AhBi_Simple_Parttion {isStandalone ? '(Standalone)' : ''}</span>
+                    <span className="font-bold">AhBi_Simple_Parttion</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="font-sans text-slate-500">{isKo ? '버전' : 'Version'}</span>

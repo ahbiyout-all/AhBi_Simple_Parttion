@@ -24,14 +24,14 @@ set "PATCH_VERSION="
 where node >nul 2>&1
 if %ERRORLEVEL% NEQ 0 goto FALLBACK_VERSION
 
-for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v2.1.0'); } } catch(e) { console.log('v2.1.0'); }"') do set "PATCH_VERSION=%%V"
+for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v2.2.0'); } } catch(e) { console.log('v2.2.0'); }"') do set "PATCH_VERSION=%%V"
 goto VERSION_DETECTED
 
 :FALLBACK_VERSION
-set "PATCH_VERSION=v2.1.0"
+set "PATCH_VERSION=v2.2.0"
 
 :VERSION_DETECTED
-if not defined PATCH_VERSION set "PATCH_VERSION=v2.1.0"
+if not defined PATCH_VERSION set "PATCH_VERSION=v2.2.0"
 
 :: Remove leading 'v' for numeric version string
 set "CLEAN_VERSION=!PATCH_VERSION!"
@@ -87,7 +87,7 @@ if exist "src\services\ahbiyout_core.rc" (
 )
 set "RES_PARAM="
 if exist "ahbiyout_core.res" set "RES_PARAM=ahbiyout_core.res"
-set "BUILD_CMD=cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
+set "BUILD_CMD=cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
 goto COMPILER_DECISION
 
 :USE_GCC
@@ -98,7 +98,7 @@ if exist "src/services/ahbiyout_core.rc" (
 )
 set "RES_PARAM="
 if exist "ahbiyout_core.res" set "RES_PARAM=ahbiyout_core.res"
-set "BUILD_CMD=g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
+set "BUILD_CMD=g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
 goto COMPILER_DECISION
 
 :USE_CLANG
@@ -109,7 +109,7 @@ if exist "src/services/ahbiyout_core.rc" (
 )
 set "RES_PARAM="
 if exist "ahbiyout_core.res" set "RES_PARAM=ahbiyout_core.res"
-set "BUILD_CMD=clang++ -O2 -static -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
+set "BUILD_CMD=clang++ -O2 -static -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp !RES_PARAM! -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
 goto COMPILER_DECISION
 
 

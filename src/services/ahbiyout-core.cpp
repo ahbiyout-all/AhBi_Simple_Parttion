@@ -534,11 +534,7 @@ int wmain(int argc, wchar_t* wargv[]) {
                         action == "bcd-esp-mount" ||
                         action == "bcd-esp-unmount" ||
                         action == "bcd-boot-repair" ||
-                        // Module 4: AhBiFileUnlock
-                        action == "file-unlock-scan" ||
-                        action == "file-unlock-close" ||
-                        action == "file-unlock-kill" ||
-                        // Module 5: AhBiSysRestore
+                        // Module 4: AhBiSysRestore
                         action == "sys-restore-create" ||
                         action == "repair-create-custom-restore-point" ||
                         action == "repair-create-restore-point" ||
@@ -680,26 +676,7 @@ int wmain(int argc, wchar_t* wargv[]) {
                                : ("{\"success\":false,\"error\":\"" + EscapeJsonString(u8Log) + "\"}");
         std::cout << EscapeJsonString(inner);
     }
-    // Module 4: AhBiFileUnlock (UTF-8 Safe)
-    else if (action == "file-unlock-scan") {
-        std::wstring wPath = Utf8ToWide(getJsonKeyValue(payload, "path"));
-        std::cout << EscapeJsonString(AhBiFile_GetLockingProcessesJson(wPath.c_str()));
-    }
-    else if (action == "file-unlock-close") {
-        std::wstring wPath = Utf8ToWide(getJsonKeyValue(payload, "path"));
-        int closedCount = 0;
-        bool ok = AhBiFile_UnlockPath(wPath.c_str(), &closedCount);
-        std::cout << EscapeJsonString(ok ? ("{\"success\":true,\"closedHandles\":" + std::to_string(closedCount) + "}")
-                                         : "{\"success\":false,\"error\":\"No matching open handles found or already unlocked\"}");
-    }
-    else if (action == "file-unlock-kill") {
-        std::wstring wPath = Utf8ToWide(getJsonKeyValue(payload, "path"));
-        int killedCount = 0;
-        bool ok = AhBiFile_ForceKillLockingProcesses(wPath.c_str(), &killedCount);
-        std::cout << EscapeJsonString(ok ? ("{\"success\":true,\"killedProcesses\":" + std::to_string(killedCount) + "}")
-                                         : "{\"success\":false,\"error\":\"Failed to terminate locking processes\"}");
-    }
-    // Module 5: AhBiSysRestore (UTF-8 Safe)
+    // Module 4: AhBiSysRestore (UTF-8 Safe)
     else if (action == "sys-restore-create" || action == "repair-create-custom-restore-point" || action == "repair-create-restore-point") {
         std::string desc = getJsonKeyValue(payload, "description");
         if (desc.empty()) desc = "AhBi_Simple_Parttion Restore Snapshot";

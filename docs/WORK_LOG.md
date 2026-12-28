@@ -1,8 +1,18 @@
 # 🛠 AhBi_Simple_Parttion 작업 로그 (Work Log)
 
-- **최신 버전**: `v2.1.0`
-- **최종 업데이트**: 2026-12-27
+- **최신 버전**: `v2.2.0`
+- **최종 업데이트**: 2026-12-28
 - **개발자**: AhBiYout ((주)청운정보시스템)
+
+---
+
+## 2026-12-28 — v2.2.0 실무 정직화·안전 경고 강화·중복 UI/엔진 통합·레거시 상태 제거 로그
+
+- `SecureWipeModal.tsx`, `DiskCloneModal.tsx`, `BareMetalBackupModal.tsx`, `DiskAlignmentModal.tsx`, `MbrToGptModal.tsx`: SSD/NVMe 완전 삭제 비보장 경고 및 HDD 전용 표기, 라이브 Windows(`!isWinPE`) OS 복제/캡처 경고 배너, 읽기 전용 정렬 점검 명시, `mbr2gpt.exe` 사전 조건 안내 추가.
+- `App.tsx`, `ModalMinimizedDock.tsx`: `App.tsx` 중복 최소화 독 및 `getModalTitle` 제거, `ModalMinimizedDock.tsx`에 v2.x 모달 메타데이터 통합 등록.
+- `DiskSmartModal.tsx`, `Header.tsx`: `DiskSmartModal`을 `nvmeSmartService.ts`(`probeDriveSmart`) 공용 엔진으로 리팩터링, 상단 메뉴 `smart_scan` 및 중복 검색 항목을 `'smart'` 탭으로 단일화.
+- `useAppStore.ts`, `types.ts`, `Header.tsx`, `ActionCard.tsx`, `App.tsx`: `envFilter`/`EnvironmentFilter`, `isStandalone`/`standaloneTab`, `isRamAccelerated`, `navigationStyle` 제거.
+- `scripts/sync_version.js 2.2.0` 실행 및 `package-lock.json` 루트 버전, `docs/` 문서 동기화 완료.
 
 ---
 

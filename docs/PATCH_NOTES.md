@@ -1,3 +1,27 @@
+# 🛠 AhBi_Simple_Parttion v2.2.0 (마이너) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.2.0 (실무 한계 정직화·안전 경고 강화, 중복 UI/SMART 엔진 통합, 미사용 레거시 상태 제거)
+- **배포일**: 2026년 12월 28일
+- **구분**: 마이너(MINOR)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 실무 한계 정직화 및 라이브 OS 안전 경고 강화
+- **SecureWipeModal**: `3-Pass 보안 삭제`를 `3-Pass (HDD 전용 / 최선 노력)`으로 정정하고, SSD/NVMe 감지 시 웨어레벨링·오버프로비저닝으로 인해 `clean all` / `cipher /w` 완전 삭제가 보증되지 않으며 TBW 수명만 소모한다는 경고 배너 및 WinPE `cipher.exe` 누락 가능성 안내를 추가했습니다.
+- **DiskCloneModal**: WinPE 외부(`!isWinPE`)에서 실행 중인 OS 드라이브(`C:` 또는 `IsSystemDisk`)를 `robocopy`로 직접 복제하려 할 때 VSS 미사용으로 인한 잠긴 파일 누락·불일치 경고 배너를 표시합니다.
+- **BareMetalBackupModal**: WinPE 외부(`!isWinPE`)에서 활성 `C:` 드라이브를 `dism /Capture-Image`로 캡처하려 할 때 경고 배너를 표시하고 WIM 캡처 마법사와 동일한 DISM 엔진임을 명시했습니다.
+- **DiskAlignmentModal**: 제목 및 설명을 **파티션 4K / 1MB 정렬 점검 (읽기 전용 진단)**으로 정정하고, 파티션을 제자리에서 이동하지 않으며 Windows Vista 이상은 기본 1MB 정렬됨을 안내했습니다.
+- **MbrToGptModal**: `mbr2gpt.exe` 실제 사전 요구사항(Windows 10 1703+, BitLocker 해제/일시중지, 주 파티션 최대 3개, 100MB 이상 여유 공간, WinRE 구조 제약, 변환 후 BIOS → UEFI 전환) 안내 박스를 추가했습니다.
+
+### 2. 중복 UI 및 S.M.A.R.T. 엔진 통합
+- **최소화 독 단일화**: `App.tsx`의 중복 최소화 독 렌더링 블록 및 `getModalTitle()` 헬퍼를 제거하고 `ModalMinimizedDock.tsx` 하나로 통합했습니다. `PENDING_DIFF_PREVIEW`, `DISK_MBR2GPT`, `DISK_ALIGNMENT`, `DISK_CLONE`, `DISK_SECURE_WIPE`, `BAREMETAL_BACKUP`, `HELP_DETAIL` 메타데이터를 추가했습니다.
+- **S.M.A.R.T. 단일 엔진화**: `DiskSmartModal.tsx`의 중복 IOCTL/PowerShell 조회 코드를 제거하고 `nvmeSmartService.ts`의 `probeDriveSmart()` 공용 엔진으로 통합했습니다. 상단 메뉴 `smart_scan` 및 중복 검색 항목을 전용 `NVMe SMART 헬스 모니터` 탭(`'smart'`)으로 단일화했습니다.
+
+### 3. 미사용 레거시 상태 및 잔재 제거
+- `useAppStore.ts`, `types.ts`, `Header.tsx`, `ActionCard.tsx`, `App.tsx`에서 더 이상 실효성이 없는 `envFilter` (`EnvironmentFilter`), `isStandalone` / `standaloneTab`, `isRamAccelerated`, `navigationStyle` 상태를 전면 제거했습니다.
+
+---
+
 # 🛠 AhBi_Simple_Parttion v2.1.0 (마이너) 노트 (Patch Notes)
 
 ## 📅 패치 개요

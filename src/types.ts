@@ -1,11 +1,5 @@
 export type Language = 'KO' | 'EN';
 
-export interface EnvironmentFilter {
-  activeOs: boolean;   // 일반 윈도우 (Active OS)
-  winPe: boolean;      // 윈도우 PE (WinPE Rescue)
-  universal: boolean;  // 양쪽 공통 지원 (Universal)
-}
-
 export type ThemeId =
   | 'black'
   | 'grey'

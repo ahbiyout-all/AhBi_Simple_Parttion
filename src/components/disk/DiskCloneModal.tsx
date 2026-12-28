@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Copy as CopyIcon, ArrowRight, Terminal, Check, ShieldAlert, Play, X } from 'lucide-react';
 import type { Language } from '@/types';
 import type { DiskInfo } from '@/services/diskService';
+import { useAppStore } from '@/store/useAppStore';
 import {
   buildDiskCloneScript,
   extractUsedDriveLetters,
@@ -54,6 +55,7 @@ const DiskCloneModal: React.FC<DiskCloneModalProps> = ({
   const [confirmText, setConfirmText] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const isWinPE = useAppStore((s) => s.isWinPE);
   const srcDisk = disks.find((d) => d.Number === sourceDiskNum);
   const dstDisk = disks.find((d) => d.Number === targetDiskNum);
 
@@ -62,6 +64,10 @@ const DiskCloneModal: React.FC<DiskCloneModalProps> = ({
     Boolean(sourceLetter && targetLetter) &&
     sourceLetter.toUpperCase() === targetLetter.toUpperCase();
   const isTargetSystem = !!dstDisk?.IsSystemDisk;
+  const isLiveOsClone =
+    !isWinPE &&
+    mode !== 'data-mirror' &&
+    (!!srcDisk?.IsSystemDisk || sourceLetter.toUpperCase() === 'C');
   const srcUsedBytes = useMemo(() => {
     if (!srcDisk) return 0;
     return srcDisk.partitions.reduce((sum, p) => {
@@ -235,6 +241,25 @@ const DiskCloneModal: React.FC<DiskCloneModalProps> = ({
           <input type="checkbox" checked={verifyAfterCopy} onChange={(e) => setVerifyAfterCopy(e.target.checked)} className="rounded text-indigo-500" />
           <span>{lang === 'KO' ? '복제 후 chkdsk /scan 무결성 검사 실행' : 'Run chkdsk /scan after cloning'}</span>
         </label>
+
+        {/* Live OS Warning when not in WinPE */}
+        {isLiveOsClone && (
+          <div className={`p-3.5 rounded-xl border text-[11px] leading-relaxed space-y-1 ${
+            isLight ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+          }`}>
+            <p className="font-bold flex items-center gap-1.5 text-amber-400">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              {lang === 'KO'
+                ? '라이브 Windows OS 복제 경고 (VSS 미사용)'
+                : 'Live Windows OS Clone Warning (No VSS Snapshot)'}
+            </p>
+            <p>
+              {lang === 'KO'
+                ? '현재 실행 중인 OS 볼륨을 Robocopy로 직접 복제하면 잠긴 레지스트리·시스템 파일이 누락되거나 불일치할 수 있습니다. 안정적인 OS 마이그레이션을 위해 WinPE 부팅 후 실행하는 것을 강력히 권장합니다.'
+                : 'Cloning a running OS drive with Robocopy without VSS can skip locked registry hives and system files, causing an unbootable target. Boot into WinPE for reliable OS cloning.'}
+            </p>
+          </div>
+        )}
 
         {/* Live warnings */}
         {(isSameDisk || isSameLetter || isTargetSystem || !capacityFit) && (

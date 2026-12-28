@@ -12,7 +12,8 @@ import {
   Cpu,
   AlertOctagon
 } from 'lucide-react';
-import { systemApi } from '@/services/systemApi';
+import { probeDriveSmart } from '@/services/nvmeSmartService';
+import type { DiskInfo } from '@/services/diskService';
 import { useAppStore } from '@/store/useAppStore';
 import { Language } from '@/types';
 
@@ -60,7 +61,6 @@ const DiskSmartModal: React.FC<DiskSmartModalProps> = ({
   const { hasPowerShellEnv } = useAppStore();
 
   const IS_KO = lang === 'KO';
-  const isDesktopEnv = typeof window !== 'undefined' && Boolean(window.electron || (window as any).__TAURI_INTERNALS__);
 
   const stepsKo = [
     '물리 인터페이스 버스 진입 중...',
@@ -80,34 +80,6 @@ const DiskSmartModal: React.FC<DiskSmartModalProps> = ({
 
   const steps = IS_KO ? stepsKo : stepsEn;
 
-  const generateSimulatedData = () => {
-    const isSsd = friendlyName.toLowerCase().includes('ssd') || friendlyName.toLowerCase().includes('nvme');
-    const randomTemp = Math.floor(Math.random() * (45 - 32 + 1)) + 32;
-    const simulated: SmartData = {
-      DiskNumber: diskNumber,
-      HealthStatus: 'Healthy',
-      OperationalStatus: 'Online',
-      CannotPoolReason: 'None',
-      Usage: 'Auto-Select',
-      PredictFailure: false,
-      ReasonCode: 0,
-      Temperature: randomTemp,
-      ReadErrorsTotal: 0,
-      ReadErrorsCorrected: Math.floor(Math.random() * 5),
-      ReadErrorsUncorrected: 0,
-      WriteErrorsTotal: 0,
-      WriteErrorsCorrected: 0,
-      WriteErrorsUncorrected: 0,
-      FlushErrorsTotal: 0,
-      FlushLatencyMax: Math.floor(Math.random() * 4) + 1,
-      ReadLatencyMax: Math.floor(Math.random() * 3) + 1,
-      WriteLatencyMax: Math.floor(Math.random() * 5) + 1,
-      Wear: isSsd ? Math.floor(Math.random() * 3) : 0
-    };
-    setDataSource('preview');
-    setData(simulated);
-  };
-
   const fetchSmartDiagnostics = async () => {
     setLoading(true);
     setErrorLog(null);
@@ -124,184 +96,55 @@ const DiskSmartModal: React.FC<DiskSmartModalProps> = ({
     }, 350);
 
     try {
-      // Pure web preview mode: no Electron or Tauri bridge available
-      if (!isDesktopEnv) {
-        clearInterval(timer);
-        generateSimulatedData();
-        return;
-      }
+      const targetDisk: DiskInfo = {
+        Number: diskNumber,
+        FriendlyName: friendlyName,
+        BusType: 'Unknown',
+        MediaType: 'Unknown',
+        SerialNumber: null,
+        Size: 0,
+        PartitionStyle: 'GPT',
+        OperationalStatus: 'Online',
+        HealthStatus: 'Unknown',
+        IsSystemDisk: false,
+        IsReadOnly: false,
+        partitions: []
+      };
 
-      // Tier 1: Direct Native C++ IOCTL SMART scan (works in PowerShell-less WinPE & Windows)
-      let ioctlSmart: SmartData | null = null;
-      const ioctlErrors: string[] = [];
-      try {
-        const [rawList, rawDetail] = await Promise.all([
-          systemApi.nativeDiskRaw.scanDrives().catch((e: any) => {
-            ioctlErrors.push(String(e?.message || e));
-            return null;
-          }),
-          systemApi.nativeDiskRaw.querySmart(diskNumber).catch((e: any) => {
-            ioctlErrors.push(String(e?.message || e));
-            return null;
-          })
-        ]);
-
-        const matchedDrive = Array.isArray(rawList)
-          ? rawList.find((d: any) => Number(d?.driveIndex ?? d?.index ?? d?.diskNumber) === Number(diskNumber))
-          : null;
-
-        let detailObj: any = null;
-        if (rawDetail && rawDetail.success !== false) {
-          if (typeof rawDetail.output === 'string' && rawDetail.output.trim().startsWith('{')) {
-            try {
-              const parsedDetail = JSON.parse(rawDetail.output);
-              if (parsedDetail && typeof parsedDetail === 'object' && parsedDetail.success !== false) {
-                detailObj = parsedDetail;
-              } else if (parsedDetail?.error) {
-                ioctlErrors.push(String(parsedDetail.error));
-              }
-            } catch (parseErr: any) {
-              ioctlErrors.push(String(parseErr?.message || parseErr));
-            }
-          } else if (typeof rawDetail.health === 'number' || typeof rawDetail.temp === 'number' || rawDetail.busType) {
-            detailObj = rawDetail;
-          }
-        } else if (rawDetail?.error) {
-          ioctlErrors.push(String(rawDetail.error));
-        }
-
-        if (matchedDrive || detailObj) {
-          const healthPct = typeof matchedDrive?.healthPercent === 'number'
-            ? matchedDrive.healthPercent
-            : (typeof detailObj?.health === 'number' ? detailObj.health : null);
-          const tempVal = typeof matchedDrive?.temperature === 'number' && matchedDrive.temperature > 0
-            ? matchedDrive.temperature
-            : (typeof detailObj?.temp === 'number' && detailObj.temp > 0 ? detailObj.temp : null);
-          const reallocated = Number(matchedDrive?.reallocatedSectors ?? 0);
-          const pending = Number(matchedDrive?.pendingSectors ?? 0);
-          const smartHealthy = typeof matchedDrive?.isSmartHealthy === 'boolean'
-            ? matchedDrive.isSmartHealthy
-            : (healthPct !== null ? healthPct >= 20 : true);
-          const derivedStatus = !smartHealthy || pending > 0
-            ? 'Unhealthy'
-            : (reallocated > 0 || (healthPct !== null && healthPct < 60) ? 'Warning' : 'Healthy');
-
-          ioctlSmart = {
-            DiskNumber: diskNumber,
-            HealthStatus: derivedStatus,
-            OperationalStatus: detailObj?.isReadOnly ? 'Read-Only' : 'Online',
-            CannotPoolReason: 'None',
-            Usage: String(matchedDrive?.busType || detailObj?.busType || 'Direct IOCTL'),
-            PredictFailure: !smartHealthy,
-            ReasonCode: !smartHealthy ? 1 : 0,
-            Temperature: tempVal,
-            ReadErrorsTotal: reallocated + pending,
-            ReadErrorsCorrected: reallocated,
-            ReadErrorsUncorrected: pending,
-            WriteErrorsTotal: 0,
-            WriteErrorsCorrected: 0,
-            WriteErrorsUncorrected: 0,
-            FlushErrorsTotal: 0,
-            FlushLatencyMax: 0,
-            ReadLatencyMax: 0,
-            WriteLatencyMax: 0,
-            Wear: healthPct !== null ? Math.max(0, Math.min(100, 100 - healthPct)) : 0
-          };
-        }
-      } catch (e: any) {
-        ioctlErrors.push(String(e?.message || e));
-      }
-
-      // Tier 2: PowerShell / WMI telemetry (only when PowerShell is available)
-      if (hasPowerShellEnv !== false) {
-        const script = `
-$ErrorActionPreference = "SilentlyContinue"
-$OutputEncoding = [System.Text.Encoding]::UTF8
-
-$diskNum = ${diskNumber}
-
-try {
-    $pd = Get-PhysicalDisk -DeviceNumber $diskNum -ErrorAction SilentlyContinue
-    $reliability = $null
-    if ($pd) {
-        $reliability = Get-StorageReliabilityCounter -PhysicalDisk $pd -ErrorAction SilentlyContinue
-    }
-
-    $failPredictValue = $false
-    $reasonCode = 0
-    try {
-        $failPredict = Get-CimInstance -Namespace root\\wmi -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -like "*PHYSICALDRIVE$diskNum*" -or $_.InstanceName -like "*Disk$diskNum*" }
-        if ($failPredict) {
-            $failPredictValue = [bool]$failPredict.PredictFailure
-            $reasonCode = [int]$failPredict.Reason
-        }
-    } catch {}
-
-    if (-not $pd -and -not $reliability -and -not $failPredictValue) {
-        Write-Output "FAIL: PhysicalDisk $diskNum not found via Storage/WMI."
-        exit 0
-    }
-
-    $result = @{
-        DiskNumber = $diskNum
-        HealthStatus = if ($pd) { $pd.HealthStatus.ToString() } else { "Unknown" }
-        OperationalStatus = if ($pd) { ($pd.OperationalStatus -join ", ") } else { "Unknown" }
-        CannotPoolReason = if ($pd) { $pd.CannotPoolReason.ToString() } else { "None" }
-        Usage = if ($pd) { $pd.Usage.ToString() } else { "Auto-Select" }
-        PredictFailure = $failPredictValue
-        ReasonCode = $reasonCode
-        Temperature = if ($reliability -and $reliability.Temperature -gt 0) { $reliability.Temperature } else { $null }
-        ReadErrorsTotal = if ($reliability) { [int]$reliability.ReadErrorsTotal } else { 0 }
-        ReadErrorsCorrected = if ($reliability) { [int]$reliability.ReadErrorsCorrected } else { 0 }
-        ReadErrorsUncorrected = if ($reliability) { [int]$reliability.ReadErrorsUncorrected } else { 0 }
-        WriteErrorsTotal = if ($reliability) { [int]$reliability.WriteErrorsTotal } else { 0 }
-        WriteErrorsCorrected = if ($reliability) { [int]$reliability.WriteErrorsCorrected } else { 0 }
-        WriteErrorsUncorrected = if ($reliability) { [int]$reliability.WriteErrorsUncorrected } else { 0 }
-        FlushErrorsTotal = if ($reliability) { [int]$reliability.FlushErrorsTotal } else { 0 }
-        FlushLatencyMax = if ($reliability) { [int]$reliability.FlushLatencyMax } else { 0 }
-        ReadLatencyMax = if ($reliability) { [int]$reliability.ReadLatencyMax } else { 0 }
-        WriteLatencyMax = if ($reliability) { [int]$reliability.WriteLatencyMax } else { 0 }
-        Wear = if ($reliability -and $reliability.Wear -ne $null -and $reliability.Wear -ge 0) { [int]$reliability.Wear } else { 0 }
-    }
-    $result | ConvertTo-Json -Compress
-} catch {
-    Write-Output "FAIL: $($_.Exception.Message)"
-}
-        `.trim();
-
-        const response = await systemApi.runPowerShell(script);
-        if (response.success && response.output && !response.output.includes('FAIL:')) {
-          const jsonMatch = response.output.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]) as SmartData;
-            if (ioctlSmart && parsed.HealthStatus === 'Unknown') {
-              parsed.HealthStatus = ioctlSmart.HealthStatus;
-            }
-            if (ioctlSmart && parsed.Temperature === null) {
-              parsed.Temperature = ioctlSmart.Temperature;
-            }
-            if (ioctlSmart && parsed.Wear === 0 && ioctlSmart.Wear > 0) {
-              parsed.Wear = ioctlSmart.Wear;
-            }
-            clearInterval(timer);
-            setDataSource('powershell');
-            setData(parsed);
-            return;
-          }
-        }
-      }
-
+      const result = await probeDriveSmart(targetDisk, hasPowerShellEnv);
       clearInterval(timer);
-      if (ioctlSmart) {
-        setDataSource('ioctl');
-        setData(ioctlSmart);
+
+      if (result.snapshot) {
+        const s = result.snapshot;
+        setDataSource(s.source);
+        setData({
+          DiskNumber: s.diskNumber,
+          HealthStatus: s.healthStatus,
+          OperationalStatus: s.operationalStatus,
+          CannotPoolReason: 'None',
+          Usage: s.usage,
+          PredictFailure: s.predictFailure,
+          ReasonCode: s.reasonCode,
+          Temperature: s.temperature,
+          ReadErrorsTotal: s.readErrorsTotal,
+          ReadErrorsCorrected: s.readErrorsCorrected,
+          ReadErrorsUncorrected: s.readErrorsUncorrected,
+          WriteErrorsTotal: s.writeErrorsTotal,
+          WriteErrorsCorrected: s.writeErrorsCorrected,
+          WriteErrorsUncorrected: s.writeErrorsUncorrected,
+          FlushErrorsTotal: s.flushErrorsTotal,
+          FlushLatencyMax: s.flushLatencyMax,
+          ReadLatencyMax: s.readLatencyMax,
+          WriteLatencyMax: s.writeLatencyMax,
+          Wear: s.wearPercent ?? 0
+        });
         return;
       }
 
       setErrorLog(
         IS_KO
-          ? `Disk ${diskNumber}의 실제 S.M.A.R.T. 정보를 읽지 못했습니다. (관리자 권한·USB 브리지·드라이버 지원 여부 확인 필요)${ioctlErrors.length ? `\n상세: ${ioctlErrors[0]}` : ''}`
-          : `Failed to read real S.M.A.R.T. telemetry for Disk ${diskNumber}. (Verify Administrator privileges, USB bridge pass-through, and driver support.)${ioctlErrors.length ? `\nDetail: ${ioctlErrors[0]}` : ''}`
+          ? `Disk ${diskNumber}의 실제 S.M.A.R.T. 정보를 읽지 못했습니다. (관리자 권한·USB 브리지·드라이버 지원 여부 확인 필요)${result.error ? `\n상세: ${result.error}` : ''}`
+          : `Failed to read real S.M.A.R.T. telemetry for Disk ${diskNumber}. (Verify Administrator privileges, USB bridge pass-through, and driver support.)${result.error ? `\nDetail: ${result.error}` : ''}`
       );
     } catch (e: any) {
       clearInterval(timer);

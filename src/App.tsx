@@ -2,11 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { safeStorage } from '@/utils/safeStorage';
 import { WinpeDialog } from '@/lib/winpeDialog';
 import { THEMES, I18N, SYSTEM_ICONS, APP_VERSION } from '@/constants';
-import { Language } from '@/types';
 import TooltipManager from '@/components/TooltipManager';
 import { useSystem } from '@/hooks/useSystem';
 import { useAppStore } from '@/store/useAppStore';
-import { Maximize2, X, Terminal } from 'lucide-react';
 
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -33,17 +31,12 @@ const App: React.FC = () => {
     targetDrive, setTargetDrive,
     setDetectedDrives,
     uiScale, setUiScale,
-    isStandalone,
-    isAdmin, setIsAdmin,
-    setIsRamAccelerated
+    isAdmin, setIsAdmin
   } = useAppStore();
 
   const {
     openModal,
-    closeModal,
-    minimizedModals,
-    restoreModal,
-    closeSpecificModal
+    closeModal
   } = useModalStore();
 
   const {
@@ -144,27 +137,6 @@ const App: React.FC = () => {
 
         await loadTodayLogs();
 
-        let isRunningFromRam = false;
-        try {
-          const portablePath = await systemApi.getPath('portable-file');
-          const defaultExePath = await systemApi.getPath('exe');
-          const exePath = (portablePath && portablePath.length > 3) ? portablePath : defaultExePath;
-          if (exePath && (exePath.includes('AhBi_Simple_Parttion_RAM') || exePath.includes('Temp'))) {
-            isRunningFromRam = true;
-          }
-        } catch (e) {
-          console.error('Failed to check RAM path:', e);
-        }
-        setIsRamAccelerated(isRunningFromRam);
-        if (isRunningFromRam) {
-          addLog(
-            lang === 'KO'
-              ? '[RAM 가속] 메모리 가속 환경(AhBi_Simple_Parttion_RAM)에서 앱이 로드되었습니다. 성능이 극대화됩니다.'
-              : '[RAM ACCELERATED] App loaded from high-speed RAM environment. Performance is fully maximized.',
-            'success'
-          );
-        }
-
         setIsAdmin(envData.isAdmin);
 
         if (!envData.isAdmin) {
@@ -188,7 +160,7 @@ const App: React.FC = () => {
       }
     };
     initPaths();
-  }, [lang, addLog, loadTodayLogs, setDetectedDrives, setIsAdmin, setIsRamAccelerated, setTargetDrive]);
+  }, [lang, addLog, loadTodayLogs, setDetectedDrives, setIsAdmin, setTargetDrive]);
 
   const scaleFactor = (uiScale || 100) / 100;
   const uiStyle: React.CSSProperties = {
@@ -389,11 +361,11 @@ const App: React.FC = () => {
         </div>
       )}
 
-      <main className={`flex-1 flex flex-col overflow-hidden relative ${isStandalone ? 'standalone-main' : ''}`}>
-        <div id="main-scroll-container" key={activeTab} className={`flex-1 overflow-y-auto ${isStandalone ? 'p-2 lg:p-3' : 'p-3 lg:p-5'} custom-scrollbar bg-gradient-to-b ${theme.bgFrom} to-transparent relative overflow-x-hidden`}>
+      <main className="flex-1 flex flex-col overflow-hidden relative">
+        <div id="main-scroll-container" key={activeTab} className={`flex-1 overflow-y-auto p-3 lg:p-5 custom-scrollbar bg-gradient-to-b ${theme.bgFrom} to-transparent relative overflow-x-hidden`}>
           <div className="absolute inset-0 opacity-[0.02] pointer-events-none bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:40px_40px]" />
 
-          <div className={`${isStandalone ? 'max-w-full' : 'max-w-7xl'} mx-auto pb-6 relative z-10`}>
+          <div className="max-w-7xl mx-auto pb-6 relative z-10">
             <div className="min-h-[400px] relative">
               {isExecuting && (
                 <div className="fixed top-20 right-8 z-[200] flex items-center gap-4 px-6 py-3 bg-blue-600/90 backdrop-blur-xl text-white rounded-[24px] shadow-[0_20px_50px_rgba(37,99,235,0.4)] border border-white/20 animate-in fade-in slide-in-from-right-8 duration-500">
@@ -445,7 +417,7 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      {!isStandalone && <Footer theme={theme} />}
+      <Footer theme={theme} />
 
       <style>{`
         .drag { -webkit-app-region: drag; }
@@ -485,119 +457,8 @@ const App: React.FC = () => {
         runOnSystem={runOnSystem}
         addLog={addLog}
       />
-
-      {minimizedModals.length > 0 && (
-        <div className="fixed bottom-6 right-6 lg:bottom-10 lg:right-10 z-[150] flex flex-col gap-2.5 max-w-sm sm:max-w-md pointer-events-auto">
-          {minimizedModals.map((mType) => {
-            const title = getModalTitle(mType, lang);
-            return (
-              <div
-                key={mType}
-                className="flex items-center justify-between gap-4 bg-slate-950/95 border border-white/10 hover:border-blue-500/30 rounded-2xl p-4 shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom-4 duration-300"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="relative shrink-0 flex items-center justify-center w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
-                    <Terminal className="w-4 h-4 animate-pulse" />
-                    <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-black uppercase tracking-tight text-white leading-tight">
-                      {title}
-                    </span>
-                    <span className="text-[9px] font-mono text-slate-500 uppercase tracking-widest leading-none mt-1">
-                      {lang === 'KO' ? '백그라운드에서 동작 중' : 'RUNNING IN BACKGROUND'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => restoreModal(mType)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 hover:border-blue-500/50 rounded-xl text-blue-400 hover:text-white text-[9px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95 cursor-pointer"
-                  >
-                    <Maximize2 className="w-3 h-3" />
-                    {lang === 'KO' ? '복원' : 'Restore'}
-                  </button>
-                  <button
-                    onClick={() => closeSpecificModal(mType)}
-                    className="p-1.5 hover:bg-rose-500/20 hover:text-rose-400 border border-transparent hover:border-rose-500/30 text-slate-500 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer"
-                    title={lang === 'KO' ? '강제 종료' : 'Terminate'}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
-};
-
-const getModalTitle = (type: string, lang: Language): string => {
-  if (lang === 'KO') {
-    switch (type) {
-      case 'HELP_DETAIL': return '기술 가이드';
-      case 'CHKDSK': return '디스크 검사 및 복구 (Chkdsk)';
-      case 'BOOT_REPAIR': return '부팅 파티션 복구 마법사 (BCD)';
-      case 'IMAGING_PROGRESS': return 'WIM/VHD 이미징 진행기';
-      case 'DISK_BATCH_CREATE': return 'UEFI/BIOS 파티션 일괄 생성';
-      case 'WIM_INDEX_SELECT': return 'WIM 이미지 인덱스 선택';
-      case 'WIM_APPLY_OPTIONS': return 'WIM 이미지 적용 옵션';
-      case 'WIM_CAPTURE_OPTIONS': return 'WIM 이미지 캡처 옵션';
-      case 'WIM_EXPORT_OPTIONS': return 'WIM/ESD 이미지 변환 옵션';
-      case 'VHD_CREATE_OPTIONS': return 'VHD/VHDX 가상 디스크 생성';
-      case 'ISO_MANAGER': return 'ISO 가상 디스크 탑재 관리';
-      case 'VSS_MANAGER': return 'VSS 볼륨 섀도 복사본 관리';
-      case 'VSS_STATUS_MONITOR': return 'VSS 섀도 상태 진단 모니터';
-      case 'DISK_RESIZE': return '파티션 용량 확장/축소';
-      case 'DISK_CREATE': return '새 파티션 생성';
-      case 'DISK_CHANGE_LETTER': return '드라이브 문자 및 경로 변경';
-      case 'DISK_FORMAT': return '파티션 포맷';
-      case 'DISK_DELETE': return '파티션 삭제';
-      case 'DISK_SMART_DIAGNOSTIC': return '물리 디스크 SMART 정밀 진단';
-      case 'PENDING_DIFF_PREVIEW': return '변경 사항 비교 및 드라이런 미리보기';
-      case 'DISK_MBR2GPT': return '무손실 MBR → GPT 변환 (MBR2GPT)';
-      case 'DISK_ALIGNMENT': return '파티션 4K 정렬 점검 및 최적화';
-      case 'DISK_CLONE': return 'OS 디스크 복제 및 마이그레이션';
-      case 'DISK_SECURE_WIPE': return '디스크 완전 삭제 (Zero-Fill)';
-      case 'BAREMETAL_BACKUP': return '원클릭 백업 및 베어메탈 복원';
-      default: return type;
-    }
-  } else {
-    switch (type) {
-      case 'HELP_DETAIL': return 'Technical Guide';
-      case 'CHKDSK': return 'Disk Check (Chkdsk)';
-      case 'BOOT_REPAIR': return 'Boot Partition Repair (BCD)';
-      case 'IMAGING_PROGRESS': return 'Imaging Progress Monitor';
-      case 'DISK_BATCH_CREATE': return 'Batch Partition Creation';
-      case 'WIM_INDEX_SELECT': return 'WIM Image Index Selector';
-      case 'WIM_APPLY_OPTIONS': return 'WIM Apply Options';
-      case 'WIM_CAPTURE_OPTIONS': return 'WIM Capture Options';
-      case 'WIM_EXPORT_OPTIONS': return 'WIM/ESD Export Options';
-      case 'VHD_CREATE_OPTIONS': return 'VHD/VHDX Virtual Disk Creator';
-      case 'ISO_MANAGER': return 'ISO Mount Manager';
-      case 'VSS_MANAGER': return 'VSS Shadow Copy Manager';
-      case 'VSS_STATUS_MONITOR': return 'VSS Status Monitor';
-      case 'DISK_RESIZE': return 'Resize Partition';
-      case 'DISK_CREATE': return 'Create Partition';
-      case 'DISK_CHANGE_LETTER': return 'Change Drive Letter';
-      case 'DISK_FORMAT': return 'Format Partition';
-      case 'DISK_DELETE': return 'Delete Partition';
-      case 'DISK_SMART_DIAGNOSTIC': return 'Disk SMART Diagnostics';
-      case 'PENDING_DIFF_PREVIEW': return 'Pending Changes Diff & Dry-Run';
-      case 'DISK_MBR2GPT': return 'MBR → GPT Conversion (MBR2GPT)';
-      case 'DISK_ALIGNMENT': return '4K Partition Alignment Audit';
-      case 'DISK_CLONE': return 'OS Disk Clone & Migration';
-      case 'DISK_SECURE_WIPE': return 'Secure Disk Wipe (Zero-Fill)';
-      case 'BAREMETAL_BACKUP': return 'One-Click Bare-Metal Backup/Restore';
-      default: return type;
-    }
-  }
 };
 
 export default App;

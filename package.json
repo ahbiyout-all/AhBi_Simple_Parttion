@@ -1,6 +1,6 @@
 {
   "name": "ahbi-simple-parttion",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "main": "main.js",
   "description": "AhBi_Simple_Parttion - Windows & WinPE Disk & Partition Management Suite",
   "engines": {
@@ -15,8 +15,8 @@
     "dev": "vite --port 3000 --host 0.0.0.0",
     "build": "vite build",
     "prepare:github": "node scripts/sync_version.js",
-    "compile:sidecar": "cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib || g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -lole32 -lshlwapi -lpsapi -lversion || echo 'Could not find MSVC or GCC in path. Please run from Developer Command Prompt.'",
-    "compile:dlls": "cl.exe /O2 /LD /EHsc src/native/AhBiDiskRaw.cpp /Fe:AhBiDiskRaw.dll && cl.exe /O2 /LD /EHsc src/native/AhBiVssLite.cpp /Fe:AhBiVssLite.dll Advapi32.lib Shlwapi.lib && cl.exe /O2 /LD /EHsc src/native/AhBiBcdBoot.cpp /Fe:AhBiBcdBoot.dll && cl.exe /O2 /LD /EHsc src/native/AhBiFileUnlock.cpp /Fe:AhBiFileUnlock.dll Psapi.lib Advapi32.lib && cl.exe /O2 /LD /EHsc src/native/AhBiSysRestore.cpp /Fe:AhBiSysRestore.dll Advapi32.lib Shlwapi.lib",
+    "compile:sidecar": "cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib || g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -lole32 -lshlwapi -lpsapi -lversion || echo 'Could not find MSVC or GCC in path. Please run from Developer Command Prompt.'",
+    "compile:dlls": "cl.exe /O2 /LD /EHsc src/native/AhBiDiskRaw.cpp /Fe:AhBiDiskRaw.dll && cl.exe /O2 /LD /EHsc src/native/AhBiVssLite.cpp /Fe:AhBiVssLite.dll Advapi32.lib Shlwapi.lib && cl.exe /O2 /LD /EHsc src/native/AhBiBcdBoot.cpp /Fe:AhBiBcdBoot.dll && cl.exe /O2 /LD /EHsc src/native/AhBiSysRestore.cpp /Fe:AhBiSysRestore.dll Advapi32.lib Shlwapi.lib",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "start": "electron .",
@@ -28,7 +28,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@google/genai": "^1.42.0",
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "lucide-react": "^1.21.0",

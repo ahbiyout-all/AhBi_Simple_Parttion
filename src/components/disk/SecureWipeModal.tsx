@@ -41,6 +41,12 @@ const SecureWipeModal: React.FC<SecureWipeModalProps> = ({
 
   const selectedDisk = disks.find((d) => d.Number === targetDiskNum);
   const isSystemLocked = !!selectedDisk?.IsSystemDisk;
+  const isSsdOrNvme = Boolean(
+    selectedDisk &&
+      /ssd|nvme|pcie|m\.2/i.test(
+        `${selectedDisk.MediaType || ''} ${selectedDisk.BusType || ''} ${selectedDisk.FriendlyName || ''}`
+      )
+  );
   const phrase = `WIPE DISK ${targetDiskNum}`;
   const isUnlocked = !isSystemLocked && !!selectedDisk && confirmText.trim().toUpperCase() === phrase;
 
@@ -153,7 +159,7 @@ const SecureWipeModal: React.FC<SecureWipeModalProps> = ({
             [
               { id: 'quick-clean', title: lang === 'KO' ? '빠른 초기화 (clean)' : 'Quick Clean', desc: lang === 'KO' ? '파티션 테이블만 삭제 (<1분)' : 'Clears partition table only' },
               { id: 'zero-fill-1pass', title: lang === 'KO' ? '1-Pass Zero-Fill (clean all)' : '1-Pass Zero-Fill', desc: lang === 'KO' ? '전 섹터 0x00 덮어쓰기' : 'Writes zeros to every sector' },
-              { id: 'dod-3pass', title: lang === 'KO' ? '3-Pass 보안 삭제' : '3-Pass Wipe', desc: lang === 'KO' ? 'Zero → cipher /w → Zero' : 'Zero → cipher /w → Zero' }
+              { id: 'dod-3pass', title: lang === 'KO' ? '3-Pass (HDD 전용 / 최선 노력)' : '3-Pass (HDD Only / Best-Effort)', desc: lang === 'KO' ? 'Zero → cipher /w* → Zero' : 'Zero → cipher /w* → Zero' }
             ] as { id: WipeMethod; title: string; desc: string }[]
           ).map((m) => (
             <button
@@ -170,6 +176,34 @@ const SecureWipeModal: React.FC<SecureWipeModalProps> = ({
             </button>
           ))}
         </div>
+
+        {/* SSD/NVMe & WinPE real-world limitation warning */}
+        {(isSsdOrNvme || method !== 'quick-clean') && (
+          <div className={`p-3.5 rounded-xl border text-[11px] leading-relaxed space-y-1 ${
+            isSsdOrNvme && method !== 'quick-clean'
+              ? 'border-amber-500/45 bg-amber-500/15 text-amber-300'
+              : isLight ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-amber-500/25 bg-amber-500/10 text-amber-200/90'
+          }`}>
+            <p className="font-bold flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              {isSsdOrNvme
+                ? (lang === 'KO' ? 'SSD / NVMe 감지 — 완전 삭제 보증 불가' : 'SSD / NVMe Detected — Erasure Not Guaranteed')
+                : (lang === 'KO' ? '실무 주의사항 (SSD/NVMe · WinPE)' : 'Real-World Caveats (SSD/NVMe · WinPE)')}
+            </p>
+            <p>
+              {lang === 'KO'
+                ? '• SSD/NVMe는 웨어레벨링·오버프로비저닝 영역 때문에 clean all / cipher /w로 완전 삭제가 보장되지 않으며, 수명(TBW)만 소모합니다. 보안 폐기 시 제조사 NVMe Sanitize / ATA Secure Erase 또는 암호화 키 폐기를 권장합니다.'
+                : '• Due to wear-leveling and over-provisioning, clean all / cipher /w cannot guarantee erasure on SSD/NVMe drives and consumes TBW endurance. Use vendor NVMe Sanitize, ATA Secure Erase, or crypto-erase instead.'}
+            </p>
+            {method === 'dod-3pass' && (
+              <p>
+                {lang === 'KO'
+                  ? '• *WinPE 기본 이미지에는 cipher.exe가 포함되지 않는 경우가 많아 Pass 2가 자동 건너뛰기될 수 있습니다.'
+                  : '• *Standard WinPE images often omit cipher.exe, so Pass 2 may be skipped automatically.'}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Live script */}
         <div className="rounded-xl border border-white/10 bg-slate-950 text-slate-100 overflow-hidden">

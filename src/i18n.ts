@@ -111,9 +111,7 @@ export const I18N: Record<Language, any> = {
       attachVhd: '가상 디스크 연결',
       detachVhd: '가상 디스크 분리',
       mountIso: 'ISO 파일 마운트',
-      dismountIso: 'ISO 파일 마운트 해제',
-      mountHive: '오프라인 레지스트리 하이브 로드',
-      unmountHive: '오프라인 레지스트리 하이브 언로드'
+      dismountIso: 'ISO 파일 마운트 해제'
     },
     help: {
       title: 'AhBi_Simple_Parttion 도움말 센터',
@@ -238,9 +236,7 @@ export const I18N: Record<Language, any> = {
       attachVhd: 'Attach Virtual Disk',
       detachVhd: 'Detach Virtual Disk',
       mountIso: 'Mount ISO Image',
-      dismountIso: 'Dismount ISO Image',
-      mountHive: 'Mount Offline Registry Hive',
-      unmountHive: 'Unmount Offline Registry Hive'
+      dismountIso: 'Dismount ISO Image'
     },
     help: {
       title: 'AhBi_Simple_Parttion Help Center',

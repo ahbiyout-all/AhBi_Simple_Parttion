@@ -28,9 +28,9 @@ goto RELEASE_ERROR_PAUSE
 
 :NODE_RELEASE_OK
 
-for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v2.1.0'); } } catch(e) { console.log('v2.1.0'); }"') do set "PATCH_VERSION=%%V"
+for /f "tokens=*" %%V in ('node -e "try { const fs=require('fs'); const txt=fs.readFileSync('docs/PATCH_NOTES.md','utf8'); const m=txt.match(/v\d+\.\d+\.\d+/i); if(m && m.length>0) { console.log(m[0]); } else { console.log('v2.2.0'); } } catch(e) { console.log('v2.2.0'); }"') do set "PATCH_VERSION=%%V"
 
-if not defined PATCH_VERSION set "PATCH_VERSION=v2.1.0"
+if not defined PATCH_VERSION set "PATCH_VERSION=v2.2.0"
 
 set "CLEAN_VERSION=!PATCH_VERSION!"
 if "!CLEAN_VERSION:~0,1!"=="v" set "CLEAN_VERSION=!CLEAN_VERSION:~1!"
@@ -51,11 +51,11 @@ if %ERRORLEVEL% EQU 0 goto FOUND_GPP
 goto NO_CPP_RELEASE
 
 :FOUND_CL
-set "BUILD_CMD=cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
+set "BUILD_CMD=cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
 goto DO_CPP_RELEASE
 
 :FOUND_GPP
-set "BUILD_CMD=g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -lole32 -lshlwapi -lpsapi -lversion"
+set "BUILD_CMD=g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -lole32 -lshlwapi -lpsapi -lversion"
 goto DO_CPP_RELEASE
 
 :DO_CPP_RELEASE

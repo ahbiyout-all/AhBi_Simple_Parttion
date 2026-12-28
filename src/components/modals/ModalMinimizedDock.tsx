@@ -8,7 +8,14 @@ import {
   Wrench,
   RotateCcw,
   Activity,
-  Sliders
+  Sliders,
+  ArrowLeftRight,
+  AlignLeft,
+  Copy,
+  Eraser,
+  ArchiveRestore,
+  Eye,
+  HelpCircle
 } from 'lucide-react';
 
 interface ModalMinimizedDockProps {
@@ -28,7 +35,14 @@ const MODAL_INFO: Record<string, { titleKo: string; titleEn: string; icon: React
   DISK_CHANGE_LETTER: { titleKo: '드라이브 문자 변경', titleEn: 'Change Drive Letter', icon: <HardDrive className="w-3.5 h-3.5" />, color: 'text-purple-400 border-purple-500/40 bg-purple-500/10' },
   DISK_FORMAT: { titleKo: '파티션 포맷', titleEn: 'Format Partition', icon: <HardDrive className="w-3.5 h-3.5" />, color: 'text-rose-400 border-rose-500/40 bg-rose-500/10' },
   DISK_DELETE: { titleKo: '파티션 삭제', titleEn: 'Delete Partition', icon: <HardDrive className="w-3.5 h-3.5" />, color: 'text-rose-500 border-rose-500/40 bg-rose-500/10' },
-  DISK_SMART_DIAGNOSTIC: { titleKo: '디스크 SMART 진단', titleEn: 'Disk SMART Scan', icon: <Activity className="w-3.5 h-3.5" />, color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' }
+  DISK_SMART_DIAGNOSTIC: { titleKo: '디스크 SMART 진단', titleEn: 'Disk SMART Scan', icon: <Activity className="w-3.5 h-3.5" />, color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' },
+  PENDING_DIFF_PREVIEW: { titleKo: '변경 사항 비교 및 드라이런', titleEn: 'Pending Diff & Dry-Run', icon: <Eye className="w-3.5 h-3.5" />, color: 'text-sky-400 border-sky-500/40 bg-sky-500/10' },
+  DISK_MBR2GPT: { titleKo: '무손실 MBR → GPT 변환', titleEn: 'MBR → GPT Conversion', icon: <ArrowLeftRight className="w-3.5 h-3.5" />, color: 'text-sky-400 border-sky-500/40 bg-sky-500/10' },
+  DISK_ALIGNMENT: { titleKo: '파티션 4K / 1MB 정렬 점검', titleEn: '4K / 1MB Alignment Audit', icon: <AlignLeft className="w-3.5 h-3.5" />, color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' },
+  DISK_CLONE: { titleKo: 'OS 디스크 복제 및 마이그레이션', titleEn: 'OS Disk Clone & Migration', icon: <Copy className="w-3.5 h-3.5" />, color: 'text-indigo-400 border-indigo-500/40 bg-indigo-500/10' },
+  DISK_SECURE_WIPE: { titleKo: '디스크 완전 삭제 (Zero-Fill)', titleEn: 'Secure Disk Wipe', icon: <Eraser className="w-3.5 h-3.5" />, color: 'text-rose-400 border-rose-500/40 bg-rose-500/10' },
+  BAREMETAL_BACKUP: { titleKo: '원클릭 백업 및 베어메탈 복원', titleEn: 'Bare-Metal Backup/Restore', icon: <ArchiveRestore className="w-3.5 h-3.5" />, color: 'text-amber-400 border-amber-500/40 bg-amber-500/10' },
+  HELP_DETAIL: { titleKo: '기술 가이드', titleEn: 'Technical Guide', icon: <HelpCircle className="w-3.5 h-3.5" />, color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' }
 };
 
 export const ModalMinimizedDock: React.FC<ModalMinimizedDockProps> = ({ lang }) => {

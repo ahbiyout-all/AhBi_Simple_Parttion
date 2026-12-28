@@ -20,10 +20,10 @@ const HelpDetailModal: React.FC<HelpDetailModalProps> = ({ isOpen, onClose, help
 
   const item = rawItem || {
     title: overrideTitle || helpKey,
-    description: overrideDesc || (lang === 'KO' ? '시스템 제어 및 최적화 항목 도움말입니다.' : 'System control and optimization topic guidance.'),
-    technicalDetail: lang === 'KO' ? 'Windows API 및 시스템 서비스 제어 가이드라인입니다.' : 'Windows API & System Service execution guidelines.',
+    description: overrideDesc || (lang === 'KO' ? '디스크 및 파티션 관리 항목 도움말입니다.' : 'Disk and partition management topic guidance.'),
+    technicalDetail: lang === 'KO' ? 'Windows 스토리지 API, DiskPart 및 WinPE 복구 가이드라인입니다.' : 'Windows Storage API, DiskPart & WinPE recovery guidelines.',
     riskLevel: 'LOW' as const,
-    category: 'GENERAL'
+    category: 'DISK'
   };
 
   const titleToDisplay = overrideTitle || item.title;
@@ -75,7 +75,7 @@ const HelpDetailModal: React.FC<HelpDetailModalProps> = ({ isOpen, onClose, help
 
           <div className="flex items-center gap-2 text-[10px] text-slate-500 italic">
             <SYSTEM_ICONS.Shield className="w-3 h-3" />
-            <span>{lang === 'KO' ? '이 정보는 시스템 최적화를 위한 가이드라인입니다.' : 'This info is a guideline for system optimization.'}</span>
+            <span>{lang === 'KO' ? '이 정보는 안전한 디스크·파티션 작업을 위한 가이드라인입니다.' : 'This info is a guideline for safe disk and partition operations.'}</span>
           </div>
         </div>
 

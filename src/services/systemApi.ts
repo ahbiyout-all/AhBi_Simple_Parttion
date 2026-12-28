@@ -914,24 +914,6 @@ export const systemApi = {
     }
   },
 
-  nativeFileUnlock: {
-    scanLockingProcesses: async (path: string) => {
-      const res = await systemApi.runNativeCpp('file-unlock-scan', { path });
-      if (res.success && res.output) {
-        try {
-          return JSON.parse(res.output);
-        } catch {}
-      }
-      return [];
-    },
-    unlockPath: async (path: string) => {
-      return await systemApi.runNativeCpp('file-unlock-close', { path });
-    },
-    killLockingProcesses: async (path: string) => {
-      return await systemApi.runNativeCpp('file-unlock-kill', { path });
-    }
-  },
-
   nativeSysRestore: {
     createRestorePoint: async (description?: string) => {
       const desc = description || `AhBi_Simple_Parttion_Manual_${Date.now()}`;

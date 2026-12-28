@@ -197,6 +197,20 @@ const MbrToGptModal: React.FC<MbrToGptModalProps> = ({
           ))}
         </div>
 
+        {/* Real-world mbr2gpt.exe prerequisites */}
+        <div className={`p-3.5 rounded-xl border text-[11px] leading-relaxed space-y-1 ${
+          isLight ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-sky-500/10 border-sky-500/25 text-sky-200/90'
+        }`}>
+          <p className="font-bold text-sky-400">
+            {lang === 'KO' ? 'mbr2gpt.exe 필수 사전 조건' : 'mbr2gpt.exe Prerequisites'}
+          </p>
+          <p>
+            {lang === 'KO'
+              ? '• Windows 10 1703+ 환경 필요 · BitLocker 해제/일시중지 필수 · 주 파티션 최대 3개 · 최소 100MB 여유(또는 축소 가능) 공간 필요 · 복구 파티션(WinRE) 구조 제약이 있으면 실패할 수 있습니다 · 변환 후 BIOS/UEFI 설정을 Legacy/CSM에서 UEFI로 전환해야 부팅됩니다.'
+              : '• Requires Windows 10 1703+ · Suspend or disable BitLocker first · Max 3 primary partitions · At least 100MB free/shrinkable space · Non-standard Recovery partition layouts may fail · Switch BIOS/CSM to UEFI after conversion to boot.'}
+          </p>
+        </div>
+
         {/* Live Command Preview */}
         <div className="rounded-xl border border-white/10 bg-slate-950 text-slate-100 overflow-hidden">
           <div className="px-3.5 py-2 border-b border-white/10 flex items-center justify-between text-[11px]">

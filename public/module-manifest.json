@@ -1,13 +1,13 @@
 {
   "manifestVersion": "1.0",
   "generatedAt": "2026-10-21T08:18:00Z",
-  "coreVersion": "2.1.0",
+  "coreVersion": "2.2.0",
   "modules": [
     {
       "id": "disk",
       "executable": "AhBi_Simple_Parttion.exe",
       "bundlePath": "/modules/AhBi_Simple_Parttion.js",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "name": {
         "KO": "디스크 & 파티션 마스터",
         "EN": "Disk & Partition Master"

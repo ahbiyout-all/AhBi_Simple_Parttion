@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArchiveRestore, Save, RotateCcw, Terminal, Copy, Check, ShieldAlert, Play, X } from 'lucide-react';
 import type { Language } from '@/types';
 import type { DiskInfo } from '@/services/diskService';
+import { useAppStore } from '@/store/useAppStore';
 import {
   buildBareMetalBackupScript,
   buildBareMetalRestoreScript,
@@ -52,7 +53,9 @@ const BareMetalBackupModal: React.FC<BareMetalBackupModalProps> = ({
   const [confirmText, setConfirmText] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const isWinPE = useAppStore((s) => s.isWinPE);
   const usedLetters = useMemo(() => extractUsedDriveLetters(disks), [disks]);
+  const isLiveOsBackup = tab === 'backup' && !isWinPE && srcDrive.toUpperCase() === 'C';
   const sanitizedFileBase = sanitizeBackupName(backupName, 'Windows_Backup');
   const trimmedDst = dstDir.trim();
   const hasAbsoluteDstDrive = /^[A-Za-z]:\\/.test(trimmedDst) || /^[A-Za-z]:$/.test(trimmedDst);
@@ -182,6 +185,23 @@ const BareMetalBackupModal: React.FC<BareMetalBackupModalProps> = ({
 
         {tab === 'backup' ? (
           <div className={`p-4 rounded-xl border space-y-3 text-xs ${isLight ? 'bg-white border-slate-200' : 'bg-slate-800/40 border-white/10'}`}>
+            {isLiveOsBackup && (
+              <div className={`p-3 rounded-xl border text-[11px] leading-relaxed space-y-1 ${
+                isLight ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+              }`}>
+                <p className="font-bold flex items-center gap-1.5 text-amber-400">
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                  {lang === 'KO'
+                    ? '실행 중인 Windows(C:) 캡처 경고 (WinPE 권장)'
+                    : 'Running Windows (C:) Capture Warning (Use WinPE)'}
+                </p>
+                <p>
+                  {lang === 'KO'
+                    ? '라이브 OS에서 VSS 없이 dism /Capture-Image를 실행하면 잠긴 파일로 인해 실패하거나 불완전한 백업이 생성됩니다. 반드시 WinPE 환경에서 부팅 후 캡처하세요. (내부적으로 WIM 캡처 마법사와 동일한 DISM 엔진을 사용합니다.)'
+                    : 'Running dism /Capture-Image on a live OS without VSS fails on locked files or yields inconsistent images. Boot into WinPE to capture reliably. (Uses the same DISM engine as WIM Capture.)'}
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold uppercase opacity-70 mb-1">{lang === 'KO' ? '원본 OS 드라이브' : 'Source OS Drive'}</label>

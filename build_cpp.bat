@@ -16,7 +16,7 @@ echo [*] Compiling ahbiyout_core.exe (UTF-8 / Direct IOCTL / DiskPart)...
 echo [*] Working Directory: %CD%
 echo =======================================================================
 
-set "CORE_SOURCES=src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp"
+set "CORE_SOURCES=src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp"
 
 :: 1. DETECT C++ COMPILER
 set "CPP_COMPILER="

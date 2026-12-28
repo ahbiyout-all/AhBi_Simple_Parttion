@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Language, TabId, ThemeId, EnvironmentFilter } from '@/types';
+import { Language, TabId, ThemeId } from '@/types';
 
 import { safeStorage } from '@/utils/safeStorage';
 
@@ -28,22 +28,11 @@ interface AppState {
   setUiScale: (scale: number) => void;
   tooltipScale: number;
   setTooltipScale: (scale: number) => void;
-  // Environment Filter State: Active OS, WinPE, Universal
-  envFilter: EnvironmentFilter;
-  setEnvFilter: (filter: Partial<EnvironmentFilter> | ((prev: EnvironmentFilter) => EnvironmentFilter)) => void;
   // Execution engine mode (powershell vs C++ sidecar)
   executionEngine: 'powershell' | 'cpp';
   setExecutionEngine: (engine: 'powershell' | 'cpp') => void;
-  // Standalone mode support
-  isStandalone: boolean;
-  standaloneTab: TabId | null;
   isAdmin: boolean | null;
   setIsAdmin: (isAdmin: boolean | null) => void;
-  isRamAccelerated: boolean;
-  setIsRamAccelerated: (isRamAccelerated: boolean) => void;
-  // Navigation Style: 'engineer' (Win32 Classic Menu & Tree) vs 'standard' (Card View)
-  navigationStyle: 'engineer' | 'standard';
-  setNavigationStyle: (style: 'engineer' | 'standard') => void;
   // Runtime environment metadata (Windows vs WinPE, active disk engine)
   isWinPE: boolean;
   setIsWinPE: (isWinPE: boolean) => void;
@@ -57,45 +46,15 @@ interface AppState {
   setActiveDiskSource: (source: 'StorageAPI' | 'WMI' | 'Native' | 'DiskPart' | 'Mock' | 'Error') => void;
 }
 
-const getInitialTabData = () => {
-  if (typeof window === 'undefined') {
-    return {
-      isStandalone: false,
-      activeTab: 'disk' as TabId,
-      standaloneTab: null
-    };
-  }
+const getInitialTab = (): TabId => {
+  if (typeof window === 'undefined') return 'disk';
   const params = new URLSearchParams(window.location.search);
   const paramTab = params.get('tab') as TabId;
-  const paramApp = params.get('app');
-  const mode = params.get('mode');
   const validTabs: TabId[] = ['disk', 'smart'];
-
-  if (paramApp === 'allinone' || paramApp === 'all' || mode === 'suite') {
-    const tab = validTabs.includes(paramTab) ? paramTab : 'disk';
-    return {
-      isStandalone: false,
-      activeTab: tab,
-      standaloneTab: null
-    };
-  }
-
-  const tab = validTabs.includes(paramTab) ? paramTab : 'disk';
-
-  const tauriMode = (window as any).__TAURI_STANDALONE_MODE__;
-  const tauriTab = (window as any).__TAURI_STANDALONE_TAB__ as TabId;
-
-  const isStandalone = (mode === 'standalone' && !!paramTab) || (tauriMode === 'standalone' && !!tauriTab);
-  const finalTab = tauriMode === 'standalone' && tauriTab && validTabs.includes(tauriTab) ? tauriTab : tab;
-
-  return {
-    isStandalone,
-    activeTab: finalTab,
-    standaloneTab: isStandalone ? finalTab : null
-  };
+  return validTabs.includes(paramTab) ? paramTab : 'disk';
 };
 
-const initialData = getInitialTabData();
+const initialTab = getInitialTab();
 
 const getInitialUiScale = (): number => {
   const saved = safeStorage.getItem('ahbiyout_ui_scale');
@@ -122,7 +81,7 @@ const getInitialTooltipScale = (): number => {
 export const useAppStore = create<AppState>((set) => ({
   lang: 'KO',
   setLang: (lang) => set({ lang }),
-  activeTab: initialData.activeTab,
+  activeTab: initialTab,
   setActiveTab: (activeTab) => set({ activeTab }),
   themeId: 'black',
   setThemeId: (themeId) => set({ themeId }),
@@ -146,30 +105,13 @@ export const useAppStore = create<AppState>((set) => ({
     safeStorage.setItem('ahbiyout_tooltip_scale', String(tooltipScale));
     set({ tooltipScale });
   },
-  envFilter: {
-    activeOs: true,   // 기본 ON (Active OS)
-    winPe: false,     // 기본 OFF
-    universal: true,  // 기본 ON (양쪽 공통)
-  },
-  setEnvFilter: (filterOrFn) => set((state) => ({
-    envFilter: typeof filterOrFn === 'function' ? filterOrFn(state.envFilter) : { ...state.envFilter, ...filterOrFn }
-  })),
   executionEngine: 'cpp',
   setExecutionEngine: (executionEngine) => {
     safeStorage.setItem('ahbiyout_execution_engine', executionEngine);
     set({ executionEngine });
   },
-  isStandalone: initialData.isStandalone,
-  standaloneTab: initialData.standaloneTab,
   isAdmin: null,
   setIsAdmin: (isAdmin) => set({ isAdmin }),
-  isRamAccelerated: false,
-  setIsRamAccelerated: (isRamAccelerated) => set({ isRamAccelerated }),
-  navigationStyle: (safeStorage.getItem('ahbiyout_nav_style') as any) || 'engineer',
-  setNavigationStyle: (navigationStyle) => {
-    safeStorage.setItem('ahbiyout_nav_style', navigationStyle);
-    set({ navigationStyle });
-  },
   isWinPE: false,
   setIsWinPE: (isWinPE) => set({ isWinPE }),
   hasPowerShellEnv: null,

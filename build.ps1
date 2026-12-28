@@ -26,19 +26,19 @@ try {
     if ($clPath) {
         Write-Host "[FOUND] MSVC Compiler (cl.exe) detected in system path: $clPath" -ForegroundColor Green
         $compilerFound = $true
-        $buildCommand = "cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
+        $buildCommand = "cl.exe /O2 /MT /utf-8 /std:c++17 /EHsc src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp /link /out:ahbiyout_core.exe Advapi32.lib User32.lib Shell32.lib Ole32.lib Shlwapi.lib Psapi.lib Version.lib"
     }
     # Test MinGW (g++)
     elseif (Get-Command g++ -ErrorAction SilentlyContinue) {
         Write-Host "[FOUND] MinGW / GNU C++ (g++) detected in system path." -ForegroundColor Green
         $compilerFound = $true
-        $buildCommand = "g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
+        $buildCommand = "g++ -O2 -static -static-libgcc -static-libstdc++ -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
     }
     # Test Clang++
     elseif (Get-Command clang++ -ErrorAction SilentlyContinue) {
         Write-Host "[FOUND] Clang compiler (clang++) detected in system path." -ForegroundColor Green
         $compilerFound = $true
-        $buildCommand = "clang++ -O2 -static -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiFileUnlock.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
+        $buildCommand = "clang++ -O2 -static -municode -std=c++17 src/services/ahbiyout-core.cpp src/native/AhBiDiskRaw.cpp src/native/AhBiVssLite.cpp src/native/AhBiBcdBoot.cpp src/native/AhBiSysRestore.cpp -o ahbiyout_core.exe -ladvapi32 -luser32 -lshell32 -luuid -lole32 -lshlwapi -lpsapi -lversion"
     }
 
     # Decision Gate
