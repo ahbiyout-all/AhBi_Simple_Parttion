@@ -69,7 +69,7 @@ const getInitialTabData = () => {
   const paramTab = params.get('tab') as TabId;
   const paramApp = params.get('app');
   const mode = params.get('mode');
-  const validTabs: TabId[] = ['disk'];
+  const validTabs: TabId[] = ['disk', 'smart'];
 
   if (paramApp === 'allinone' || paramApp === 'all' || mode === 'suite') {
     const tab = validTabs.includes(paramTab) ? paramTab : 'disk';

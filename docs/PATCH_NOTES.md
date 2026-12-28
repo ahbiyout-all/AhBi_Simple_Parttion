@@ -1,3 +1,27 @@
+# 🛠 AhBi_Simple_Parttion v2.1.0 (마이너) 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v2.1.0 (전용 NVMe S.M.A.R.T. 헬스 모니터링 탭 추가: 웨어 레벨링 소모율 및 온도 추이 차트, 로컬 이력 저장, 자동 폴링 및 CSV 내보내기)
+- **배포일**: 2026년 12월 27일
+- **구분**: 마이너(MINOR)
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. NVMe S.M.A.R.T. 텔레메트리 서비스 (`src/services/nvmeSmartService.ts`)
+- **2계층 실시간 수집**: WinPE/Windows 환경에서 Tier 1 네이티브 C++ IOCTL(`disk-raw-scan`, `disk-raw-smart`) 및 Tier 2 PowerShell(`Get-PhysicalDisk`, `Get-StorageReliabilityCounter`, `MSStorageDriver_FailurePredictStatus`) 순서로 실제 센서 값을 조회합니다. 데스크톱에서 실패 시 가짜 정상 데이터를 생성하지 않고 실제 오류를 반환합니다.
+- **로컬 추이 이력 저장**: `safeStorage`(`localStorage`)에 드라이브별 최대 60개 샘플(`ahbi_nvme_smart_history_v1`)을 기록하고, CSV 내보내기 및 드라이브별 기록 초기화를 지원합니다.
+- **웹 미리보기 분리**: Electron/Tauri 브리지가 없는 브라우저 미리보기 환경에서만 시뮬레이션 추이 곡선과 `PREVIEW / SIMULATED` 배지를 명시적으로 표시합니다.
+
+### 2. 반응형 SVG 추이 차트 (`src/components/smart/SmartTrendCharts.tsx`)
+- 외부 차트 라이브러리 추가 없이 WinPE 오프라인 번들 크기를 유지하는 경량 SVG 차트 2종(`TemperatureTrendChart`, `WearLevelTrendChart`)을 구현했습니다.
+- **온도 추이 차트**: 최소/평균/최대 요약, `55°C` 주의 및 `65°C` 위험 점선 임계선, 마우스 호버 크로스헤어 툴팁(시각·온도·읽기/쓰기 지연) 지원.
+- **웨어 레벨링 소모율 차트**: 소모율(0~100%) 및 잔여 수명(%), 기간 변화량(Δ), `80%` 경고 점선 임계선, 호버 툴팁 지원.
+
+### 3. 전용 NVMe S.M.A.R.T. 헬스 탭 및 내비게이션 연동 (`src/tabs/NvmeSmartTab.tsx`)
+- `NVMe만` / `전체 드라이브` 필터, 자동 갱신 주기(`수동`/`5초`/`15초`/`30초`/`60초`), 드라이브 선택 카드, 4종 KPI 요약, 섹터 무결성 오류 매트릭스 및 임계 초과 경고 배너를 제공합니다.
+- `src/types.ts`(`TabId`), `src/store/useAppStore.ts`, `src/App.tsx`, `src/components/Header.tsx`(상단 탭 스위처, 파티션 메뉴, `Ctrl+K` 전역 검색)에 연동했습니다.
+
+---
+
 # 🛠 AhBi_Simple_Parttion v2.0.1 (패치) 노트 (Patch Notes)
 
 ## 📅 패치 개요

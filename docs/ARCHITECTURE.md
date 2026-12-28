@@ -1,6 +1,6 @@
 # 🏗 AhBi_Simple_Parttion 아키텍처 및 운영 가이드
 
-- **기준 버전**: `v2.0.1`
+- **기준 버전**: `v2.1.0`
 - **최종 업데이트**: 2026-12-27
 - **개발자**: AhBiYout ((주)청운정보시스템)
 
@@ -12,9 +12,12 @@ AhBi_Simple_Parttion은 Windows 및 PowerShell 없는 최소 WinPE 환경을 모
 
 1. **프런트엔드 (React + TypeScript + Vite + Tailwind)**
    - `src/tabs/DiskTab.tsx`: 디스크·파티션 시각 맵(드래그 리사이즈), 대기 작업 큐(Undo/Redo), `PENDING_DIFF_PREVIEW` 안전 적용 게이트, WIM/VHD/ISO/VSS 워크플로.
+   - `src/tabs/NvmeSmartTab.tsx`: 전용 NVMe S.M.A.R.T. 헬스 모니터링 탭(드라이브 필터, 자동 폴링, KPI 요약, 섹터 오류 매트릭스, CSV 내보내기).
+   - `src/components/smart/SmartTrendCharts.tsx`: 무의존 반응형 SVG 온도(`55°C`/`65°C` 임계선) 및 웨어 레벨링(`80%` 경고선) 추이 차트.
    - `src/components/disk/`: v2.0.0 모듈화 UI(`TechnicianSuiteBar`, `PendingChangesDiffModal`, `DiskAlignmentModal`, `MbrToGptModal`, `DiskCloneModal`, `SecureWipeModal`, `BareMetalBackupModal`).
    - `src/components/modals/`: 작업별 모달(`disk/` — 스트리밍 `ImagingProgressModal` 포함, `repair/`, `shell/`) 및 `ModalRenderer.tsx` 브리지(`ahbi:disk-action`).
    - `src/services/systemApi.ts`: Electron / Tauri / 웹 미리보기 통합 IPC 계층, 비재시도 직렬 명령 큐(JS 안전 타임아웃 190초/61분, 네이티브 타임아웃 상위 정렬).
+   - `src/services/nvmeSmartService.ts`: IOCTL/PowerShell 2계층 S.M.A.R.T. 수집기, `safeStorage` 기반 60개 샘플 추이 저장 및 CSV 내보내기.
    - `src/services/partitionPendingEngine.ts`: 비파괴 미리보기 적용 및 충돌 없는 `diskpart`/PowerShell 스크립트 생성.
    - `src/services/diskOperationsEngine.ts`: 위험도 분석·BCD/파티션 자동 백업·4K 정렬 감사·MBR2GPT·OS 복제·보안 삭제·베어메탈 백업/복원 엔진.
    - `src/lib/winpeDialog.ts`: `window.alert`/`confirm`/`prompt`를 대체하는 인라인 UI 다이얼로그 및 파일 탐색기.

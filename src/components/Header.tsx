@@ -81,6 +81,7 @@ const Header: React.FC<HeaderProps> = ({
   const { openModal, minimizedModals, restoreModal } = useModalStore();
   const {
     detectedDrives,
+    activeTab,
     setActiveTab,
     isStandalone,
     isAdmin,
@@ -162,6 +163,9 @@ const Header: React.FC<HeaderProps> = ({
         focusDiskWorkspace(() => {
           window.dispatchEvent(new CustomEvent('ahbi:disk-action', { detail: { action: actionId } }));
         });
+        break;
+      case 'smart_monitor':
+        setActiveTab('smart');
         break;
       case 'smart_scan':
         focusDiskWorkspace(() =>
@@ -265,6 +269,21 @@ const Header: React.FC<HeaderProps> = ({
         keywords: 'delete partition override oem recovery 삭제 복구영역',
         icon: <HardDrive className="w-4 h-4 text-rose-500 shrink-0" />,
         action: () => runDiskAction('part_delete')
+      },
+      {
+        id: 'tab_nvme_smart',
+        env: 'universal' as const,
+        title: isKo ? 'NVMe S.M.A.R.T. 헬스 모니터 탭' : 'NVMe S.M.A.R.T. Health Monitor Tab',
+        subtitle: isKo ? '웨어 레벨링(%) 및 온도 추이 실시간 차트' : 'Wear-leveling % and temperature trend charts',
+        badge: 'NVMe',
+        badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+        keywords: 'nvme smart health wear temperature trend chart 웨어레벨링 온도 추이 차트 모니터',
+        icon: <Activity className="w-4 h-4 text-emerald-400 shrink-0" />,
+        action: () => {
+          setActiveTab('smart');
+          setIsSearchOpen(false);
+          setSearchQuery('');
+        }
       },
       {
         id: 'tool_disk_smart',
@@ -614,7 +633,53 @@ const Header: React.FC<HeaderProps> = ({
         </span>
 
         {/* Divider */}
-        <div className={`h-4 w-px mx-1 hidden md:block ${theme.isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
+        <div className={`h-4 w-px mx-1 hidden sm:block ${theme.isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
+
+        {/* Primary Workspace Tab Switcher */}
+        <div
+          className={`flex items-center gap-0.5 p-0.5 rounded-lg border shrink-0 ${
+            theme.isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'
+          }`}
+          role="tablist"
+          aria-label={isKo ? '작업 공간 전환' : 'Workspace Tabs'}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'disk'}
+            onClick={() => setActiveTab('disk')}
+            className={`px-2 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              activeTab === 'disk'
+                ? theme.isLight
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'bg-indigo-600/30 text-white border border-indigo-500/40'
+                : theme.isLight
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <HardDrive className="w-3 h-3 text-indigo-400" />
+            <span>{isKo ? '파티션' : 'Disks'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'smart'}
+            onClick={() => setActiveTab('smart')}
+            className={`px-2 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              activeTab === 'smart'
+                ? theme.isLight
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/40'
+                : theme.isLight
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Activity className="w-3 h-3 text-emerald-400" />
+            <span>{isKo ? 'NVMe SMART' : 'NVMe SMART'}</span>
+          </button>
+        </div>
 
         {/* Single-row Dropdown Menus */}
         <nav ref={menuRef} className="hidden md:flex items-center gap-0.5 select-none">
@@ -695,6 +760,10 @@ const Header: React.FC<HeaderProps> = ({
                   <span className="text-[9px] font-mono opacity-75">DEL</span>
                 </button>
                 <div className={dividerCls} />
+                <button type="button" onClick={() => handleMenuAction('smart_monitor')} className={menuItemCls}>
+                  <span>{isKo ? 'NVMe SMART 헬스 모니터' : 'NVMe SMART Monitor'}</span>
+                  <span className="text-[9px] text-emerald-400 font-mono">TAB</span>
+                </button>
                 <button type="button" onClick={() => handleMenuAction('smart_scan')} className={menuItemCls}>
                   <span>{isKo ? 'SMART 하드웨어 진단' : 'SMART Diagnostics'}</span>
                   <span className="text-[9px] opacity-45 font-mono">SMART</span>

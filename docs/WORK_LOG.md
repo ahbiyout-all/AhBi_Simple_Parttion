@@ -1,8 +1,18 @@
 # 🛠 AhBi_Simple_Parttion 작업 로그 (Work Log)
 
-- **최신 버전**: `v2.0.1`
+- **최신 버전**: `v2.1.0`
 - **최종 업데이트**: 2026-12-27
 - **개발자**: AhBiYout ((주)청운정보시스템)
+
+---
+
+## 2026-12-27 — v2.1.0 전용 NVMe S.M.A.R.T. 헬스 모니터링 탭 추가 로그
+
+- `src/services/nvmeSmartService.ts`: C++ IOCTL(Tier 1) + PowerShell/WMI(Tier 2) 텔레메트리 수집기, `safeStorage` 기반 60개 샘플 링 버퍼, 웹 미리보기 시뮬레이션 시드(데스크톱 실패 시 가짜 데이터 반환 금지), CSV 내보내기 구현.
+- `src/components/smart/SmartTrendCharts.tsx`: 무의존 반응형 SVG `TemperatureTrendChart`(55°C/65°C 임계선) 및 `WearLevelTrendChart`(80% 경고선) 추가.
+- `src/tabs/NvmeSmartTab.tsx`: 드라이브 필터(`NVMe만`/`전체`), 자동 폴링, KPI 요약, 추이 차트, 섹터 오류 매트릭스, 경고 배너 통합.
+- `src/types.ts`, `src/store/useAppStore.ts`, `src/App.tsx`, `src/components/Header.tsx`: `'smart'` 탭 라우팅, 상단 탭 스위처, 드롭다운 및 `Ctrl+K` 전역 검색 등록.
+- `scripts/sync_version.js 2.1.0` 실행 및 `docs/` 문서 동기화 완료.
 
 ---
 

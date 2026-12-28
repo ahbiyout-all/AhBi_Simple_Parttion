@@ -19,8 +19,9 @@ import { systemApi } from '@/services/systemApi';
 import LazyFallback from '@/components/LazyFallback';
 import { MicroAppErrorBoundary } from '@/components/MicroAppErrorBoundary';
 
-// Lazy Loaded Partition Workspace
+// Lazy Loaded Workspaces
 const DiskTab = React.lazy(() => import('@/tabs/DiskTab'));
+const NvmeSmartTab = React.lazy(() => import('@/tabs/NvmeSmartTab'));
 
 const App: React.FC = () => {
   const {
@@ -409,19 +410,35 @@ const App: React.FC = () => {
                   </div>
                 </div>
               )}
-              <React.Suspense fallback={<LazyFallback message={lang === 'KO' ? '파티션 워크스페이스 로딩 중...' : 'Loading Partition Workspace...'} />}>
-                <MicroAppErrorBoundary moduleId="disk" moduleName="DiskPartitionModule">
-                  <DiskTab
-                    lang={lang}
-                    runSystemAction={runSystemAction}
-                    addLog={addLog}
-                    isExecuting={isExecuting}
-                    isHelpMode={isHelpMode}
-                    onShowHelp={handleShowHelp}
-                    hasPowerShell={hasPowerShell}
-                    targetDrive={targetDrive}
+              <React.Suspense
+                fallback={
+                  <LazyFallback
+                    message={
+                      activeTab === 'smart'
+                        ? (lang === 'KO' ? 'NVMe S.M.A.R.T. 모니터 로딩 중...' : 'Loading NVMe S.M.A.R.T. Monitor...')
+                        : (lang === 'KO' ? '파티션 워크스페이스 로딩 중...' : 'Loading Partition Workspace...')
+                    }
                   />
-                </MicroAppErrorBoundary>
+                }
+              >
+                {activeTab === 'smart' ? (
+                  <MicroAppErrorBoundary moduleId="smart" moduleName="NvmeSmartModule">
+                    <NvmeSmartTab lang={lang} addLog={addLog} />
+                  </MicroAppErrorBoundary>
+                ) : (
+                  <MicroAppErrorBoundary moduleId="disk" moduleName="DiskPartitionModule">
+                    <DiskTab
+                      lang={lang}
+                      runSystemAction={runSystemAction}
+                      addLog={addLog}
+                      isExecuting={isExecuting}
+                      isHelpMode={isHelpMode}
+                      onShowHelp={handleShowHelp}
+                      hasPowerShell={hasPowerShell}
+                      targetDrive={targetDrive}
+                    />
+                  </MicroAppErrorBoundary>
+                )}
               </React.Suspense>
             </div>
           </div>

@@ -16,12 +16,12 @@
 ;   8. Optional post-install app launch
 ;
 ; Silent / Unattended Install Options:
-;   AhBi_Simple_Parttion-Setup-v2.0.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-;   AhBi_Simple_Parttion-Setup-v2.0.1.exe /SILENT /DIR="C:\Program Files\AhBi_Simple_Parttion"
+;   AhBi_Simple_Parttion-Setup-v2.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+;   AhBi_Simple_Parttion-Setup-v2.1.0.exe /SILENT /DIR="C:\Program Files\AhBi_Simple_Parttion"
 ; ===============================================================================
 
 #define MyAppName "AhBi_Simple_Parttion"
-#define MyAppVersion "2.0.1"
+#define MyAppVersion "2.1.0"
 #define MyAppVersionTag "v" + MyAppVersion
 #define MyAppPublisher "AhBiYout (CISNET / (주)청운정보시스템)"
 #define MyAppURL "https://github.com/AhBiYout-all/AhBi_Simple_Parttion"

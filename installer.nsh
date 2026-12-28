@@ -1,5 +1,5 @@
 ; ===============================================================================
-; AhBi_Simple_Parttion - Custom NSIS Installation Script (v2.0.1)
+; AhBi_Simple_Parttion - Custom NSIS Installation Script (v2.1.0)
 ; Developer : AhBiYout (https://github.com/AhBiYout-all)
 ; Company   : (주)청운정보시스템 (https://www.cisnet.co.kr)
 ; Blog      : https://ahbiyoutvibe.blogspot.com/
@@ -15,7 +15,7 @@
 ; ===============================================================================
 
 !ifndef APP_VERSION_TAG
-  !define APP_VERSION_TAG "v2.0.1"
+  !define APP_VERSION_TAG "v2.1.0"
 !endif
 
 !define AHBI_APP_NAME "AhBi_Simple_Parttion"

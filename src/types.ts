@@ -34,7 +34,7 @@ export interface ThemeConfig {
   isLight?: boolean;
 }
 
-export type TabId = 'disk';
+export type TabId = 'disk' | 'smart';
 
 export interface LogEntry {
   msg: string;
